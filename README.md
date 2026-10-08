@@ -1,6 +1,6 @@
 # Lost-Find System
 
-An Android lost-and-found app for the University of Colombo. Students and staff post lost or found items.
+An Android Lost and Find app for the University of Colombo.
 
 ## Tech stack
 

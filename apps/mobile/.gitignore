@@ -1,0 +1,67 @@
+# Git ignore rules for the Expo app. The root .gitignore covers the whole repository;
+# this file keeps the app safe on its own (e.g. if it is ever moved or opened alone).
+# Patterns with a leading or middle slash (`/android`, `.vscode/*`) are relative to apps/mobile/.
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+
+# Metro
+.metro-health-check*
+
+# Environment files: keep .env and variants local (they may hold per-developer values),
+# commit only .env.example so teammates know which keys exist.
+.env
+.env.*
+!.env.example
+
+# Signing keys and credentials — keep the release keystore backed up OUTSIDE the repo (PLAN.md B5)
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.pem
+*.mobileprovision
+credentials.json
+
+# Generated native folders. They are rebuilt from app.json by `npx expo run:android`
+# (Continuous Native Generation), so native changes belong in app.json or config plugins.
+/android
+/ios
+.kotlin/
+*.orig.*
+
+# Build artifacts
+*.apk
+*.aab
+*.ipa
+
+# Test coverage reports
+coverage/
+
+# TypeScript
+*.tsbuildinfo
+
+# Logs
+*.log
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# Editor and Claude Code settings (the repo is not shared, so they stay local)
+.vscode/
+.claude/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Expo template README (only the one in this folder, not READMEs inside src/)
+/README.md

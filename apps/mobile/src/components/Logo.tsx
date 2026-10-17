@@ -7,22 +7,25 @@ import { AppText } from './AppText';
 type LogoProps = {
   /** welcome = 52 px name; block = 36 px name in the tab-screen header. */
   size?: 'welcome' | 'block';
+  /** row = mark beside the name (tab screens); stacked = mark above, centred. */
+  layout?: 'row' | 'stacked';
 };
 
 /** Magnifier mark + "Lost Find" (Find in amber) + "University of Colombo". */
-export function Logo({ size = 'block' }: LogoProps) {
+export function Logo({ size = 'block', layout = 'row' }: LogoProps) {
+  const stacked = layout === 'stacked';
   const nameVariant: TextVariant = size === 'welcome' ? 'displayAppName' : 'displayLarge';
   const taglineVariant: TextVariant = size === 'welcome' ? 'taglineLarge' : 'tagline';
   const mark = size === 'welcome' ? sizes.logoMark * 1.4 : sizes.logoMark;
 
   return (
     <View
-      style={styles.row}
+      style={stacked ? styles.stacked : styles.row}
       accessibilityRole="header"
       accessibilityLabel="Lost Find, University of Colombo"
     >
       <LogoMark size={mark} />
-      <View>
+      <View style={stacked && styles.centred}>
         <AppText variant={nameVariant}>
           Lost{' '}
           <AppText variant={nameVariant} color="accent">
@@ -74,6 +77,8 @@ export function LogoHeader() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  stacked: { alignItems: 'center', gap: spacing.xs },
+  centred: { alignItems: 'center' },
   header: {
     backgroundColor: colors.bg.surface,
     alignItems: 'center',

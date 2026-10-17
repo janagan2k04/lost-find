@@ -8,8 +8,7 @@ type FilterChipProps = {
   onPress: () => void;
   /**
    * How many values of this filter are applied. Above 0 the chip shows the active look
-   * (navy border, info background, count). Only the default look is drawn in the design,
-   * so confirm the active look with the team (phase-0-guide step 8).
+   * (navy border, info background, count).
    */
   count?: number;
 };

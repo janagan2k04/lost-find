@@ -11,7 +11,7 @@ import type {
 import { toIsoDate } from '@/utils/format';
 
 /**
- * Seed data for the mock API: enough to reach every screen state (phase-0-guide step 10).
+ * Seed data for the mock API: enough to reach every screen state.
  * Dates are relative to "now", so the data always looks recent.
  */
 
@@ -95,19 +95,19 @@ function user(
   };
 }
 
-/** Ids of the users the dev switcher signs in as, one per role. */
+/**
+ * Ids of the users the dev switcher signs in as, one per role.
+ * Admins are students with a normal university email (PLAN.md section 3), so both
+ * admin roles sign in as Rajkumar; the switcher sets his role (see sessionUser).
+ */
 export const SIGNED_IN_USER_BY_ROLE: Record<Role, string> = {
   STUDENT: 'u-nimal',
   FACULTY_ADMIN: 'u-rajkumar',
-  SUPER_ADMIN: 'u-super',
+  SUPER_ADMIN: 'u-rajkumar',
 };
 
 export const fixtureUsers: MockUser[] = [
-  // Admins
-  user('u-super', 'Super Admin', 'superadmin@ucsc.cmb.ac.lk', 'UCSC', 'ADMIN-001', {
-    role: 'SUPER_ADMIN',
-    degreeProgramme: 'Administration',
-  }),
+  // Admins. Rajkumar is the UCSC faculty admin and, when the switcher picks it, the super admin.
   user('u-rajkumar', 'Rajkumar Janagan', '2024cs086@stu.ucsc.cmb.ac.lk', 'UCSC', '2024/CS/086', {
     role: 'FACULTY_ADMIN',
   }),
@@ -307,12 +307,13 @@ const ownersFound = [
   'u-pasindu',
   'u-vithya',
 ];
-const ownersLost = ['u-kasun', 'u-nimal', 'u-ishara', 'u-fathima', 'u-nimal'];
+// Rajkumar (the admin) owns a couple too: admins use the student features as well.
+const ownersLost = ['u-kasun', 'u-nimal', 'u-ishara', 'u-fathima', 'u-nimal', 'u-rajkumar'];
 
 function buildPosts(): MockPost[] {
   const posts: MockPost[] = [];
 
-  // The Nimal wallet from the proposal scenario: found, Wallet, Arts, Arts canteen.
+  // Nimal's wallet: found, Wallet, Arts, Arts canteen.
   posts.push({
     id: 'p-nimal-wallet',
     type: 'FOUND',

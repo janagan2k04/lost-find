@@ -21,8 +21,8 @@ type BottomNavProps = {
 };
 
 /**
- * Tab bar (Design System → Bottom Nav). The active tab gets the blue pill and bold label.
- * In Phase U it is plugged into Expo Router's Tabs as a custom `tabBar`.
+ * Tab bar. The active tab gets the blue pill and bold label.
+ * It is plugged into Expo Router's Tabs as a custom `tabBar`.
  */
 export function BottomNav({ active, onPress, hasUnread = false }: BottomNavProps) {
   const insets = useSafeAreaInsets();

@@ -13,7 +13,7 @@ type PhotoTileProps = {
   onRemove?: () => void;
 };
 
-/** One photo slot on the post forms; five sit in a row (Design System → Photo Tile). */
+/** One photo slot on the post forms; five sit in a row. */
 export function PhotoTile({ uri, onAdd, onRemove }: PhotoTileProps) {
   if (uri) {
     return (

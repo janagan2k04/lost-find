@@ -19,6 +19,7 @@ import {
   type PostDetail,
   type PostSummary,
 } from '@lostfind/shared';
+import { Alert } from 'react-native';
 import { ApiError, type ApiClient } from '../types';
 import { mockControls } from './controls';
 import { db } from './db';
@@ -35,8 +36,8 @@ import {
 } from './util';
 
 /**
- * Mock implementation of the API. It follows the server rules in PLAN.md section 4, so the
- * screens built in Phase U don't depend on behaviour the real API won't have:
+ * Mock implementation of the API. It follows the server rules, so the
+ * screens don't depend on behaviour the real API won't have:
  * - no contact number outside revealContact
  * - status values per post type, and closed posts can't be reopened
  * - ownership checks on every post write
@@ -58,6 +59,9 @@ function sessionUser(): MockUser {
   if (!signedIn) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
   const user = db.users.find((u) => u.id === SIGNED_IN_USER_BY_ROLE[role]);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
+  // One account can be signed in under more than one role (Rajkumar is both the
+  // faculty admin and the super admin), so the switcher's role wins.
+  user.role = role;
   return user;
 }
 
@@ -72,7 +76,7 @@ function assertAccountUsable(): void {
     throw new ApiError(403, 'NOT_REGISTERED', 'No Lost Find account was found for this sign-in.');
 }
 
-/** Signed in and APPROVED: required by every call except auth.* and me.get (PLAN.md section 4). */
+/** Signed in and APPROVED: required by every call except auth.* and me.get. */
 function approvedUser(): MockUser {
   const user = sessionUser();
   assertAccountUsable();
@@ -243,7 +247,7 @@ export const mockClient: ApiClient = {
         pushEnabled: true,
         requestedAt: nowIso(),
       };
-      // A rejected student registering again reuses their row (PLAN.md section 3).
+      // A rejected student registering again reuses their row.
       if (existing) Object.assign(existing, fields);
       else db.users.push(fields);
     },
@@ -269,7 +273,12 @@ export const mockClient: ApiClient = {
     },
 
     async openAccountPage() {
-      // http mode opens the Asgardeo My Account page; nothing to do in the mock.
+      // http mode opens the Asgardeo My Account page in a browser tab. The mock says so instead,
+      // so Change Password visibly does something.
+      Alert.alert(
+        'Change Password',
+        'In the real app this opens the Asgardeo My Account page, where you change your password.',
+      );
     },
   },
 
@@ -352,7 +361,7 @@ export const mockClient: ApiClient = {
         itemDate: data.itemDate,
         description: data.description,
         contactNumber: data.contactNumber,
-        status: 'ACTIVE', // FR19, FR32
+        status: 'ACTIVE',
         photoUrls: data.photoUrls,
         createdAt: nowIso(),
       };
@@ -395,7 +404,7 @@ export const mockClient: ApiClient = {
           status: 'Invalid status for this post type.',
         });
       }
-      // A Returned / Found post can't be made Active again (PLAN.md 9.13).
+      // A Returned / Found post can't be made Active again.
       if (post.status === CLOSED_STATUS[post.type] && status !== post.status) {
         throw new ApiError(409, 'POST_CLOSED', 'This post is closed and cannot be reopened.');
       }
@@ -459,7 +468,9 @@ export const mockClient: ApiClient = {
         .filter((u) => !q.to || u.requestedAt.slice(0, 10) <= q.to)
         .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
         .map(toPending);
-      return paginate(items, q.cursor);
+      const pageResult = paginate(items, q.cursor);
+      // forceEmpty empties the page, so the total follows it.
+      return { ...pageResult, total: mockControls.get().forceEmpty ? 0 : items.length };
     },
 
     async approve(id) {
@@ -500,7 +511,13 @@ export const mockClient: ApiClient = {
       const q = parseOrThrow(userListQuerySchema, query);
       const needle = q.q?.toLowerCase();
       const items = db.users
-        .filter((u) => u.status === 'APPROVED' && u.role === q.role)
+        // The super admin is also the faculty admin of their own faculty, so they are listed
+        // on the Faculty Admins tab too (shown with a Super Admin badge, never revocable).
+        .filter(
+          (u) =>
+            u.status === 'APPROVED' &&
+            (u.role === q.role || (q.role === 'FACULTY_ADMIN' && u.role === 'SUPER_ADMIN')),
+        )
         .filter((u) => !q.faculty?.length || q.faculty.includes(u.faculty))
         .filter(
           (u) =>

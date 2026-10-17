@@ -5,7 +5,7 @@ import type {
   Me,
   Notification,
   Page,
-  PendingRegistration,
+  PendingRegistrationPage,
   PostDetail,
   PostListQuery,
   PostStatus,
@@ -42,8 +42,8 @@ export class ApiError extends Error {
 }
 
 /**
- * Sign-in goes through Asgardeo (PLAN.md section 2.1). In mock mode signIn() just picks the
- * fixture user from the dev controls; in http mode (Phase B0) it opens the Asgardeo login page.
+ * Sign-in goes through Asgardeo. In mock mode signIn() just picks the
+ * fixture user from the dev controls; in http mode it opens the Asgardeo login page.
  */
 export interface AuthApi {
   /** Our API creates the account; Asgardeo sends the verification email. */
@@ -73,7 +73,7 @@ export interface PostsApi {
   list(query: PostListQuery): Promise<Page<PostSummary>>;
   /** Never includes the contact number. */
   get(id: string): Promise<PostDetail>;
-  /** The only way to get a contact number (FR28, FR40). */
+  /** The only way to get a contact number. */
   revealContact(id: string): Promise<RevealContactResponse>;
   create(input: CreatePostInput): Promise<PostDetail>;
   update(id: string, input: UpdatePostInput): Promise<PostDetail>;
@@ -92,7 +92,8 @@ export interface NotificationsApi {
 }
 
 export interface AdminApi {
-  listRegistrations(query: RegistrationListQuery): Promise<Page<PendingRegistration>>;
+  /** One page of pending registrations, plus the total that match (for the count pill). */
+  listRegistrations(query: RegistrationListQuery): Promise<PendingRegistrationPage>;
   approve(id: string): Promise<void>;
   reject(id: string): Promise<void>;
   listUsers(query: UserListQuery): Promise<Page<AdminUser>>;

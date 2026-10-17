@@ -1,5 +1,6 @@
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { colors, spacing } from '@/theme';
+import { errorMessage, isOffline } from '@/utils/errors';
 import { AppText } from './AppText';
 import { Button } from './Button';
 import { Icon } from './Icon';
@@ -14,20 +15,21 @@ export function LoadingState({ label = 'Loading…' }: { label?: string }) {
 }
 
 type ErrorStateProps = {
+  /** The failed query's error. Offline errors get the wifi-off icon and the offline message. */
+  error?: unknown;
+  /** Overrides the message worked out from `error`. */
   message?: string;
   onRetry?: () => void;
 };
 
-/** Error message with a "Try again" button, for failed loads. */
-export function ErrorState({
-  message = 'Something went wrong. Please try again.',
-  onRetry,
-}: ErrorStateProps) {
+/** Error (or offline) message with a "Try again" button, for failed loads. */
+export function ErrorState({ error, message, onRetry }: ErrorStateProps) {
+  const offline = isOffline(error);
   return (
     <View style={styles.center}>
-      <Icon name="triangle-alert" color="danger" />
+      <Icon name={offline ? 'wifi-off' : 'triangle-alert'} color={offline ? 'muted' : 'danger'} />
       <AppText variant="bodyLarge" color="secondary" align="center">
-        {message}
+        {message ?? errorMessage(error)}
       </AppText>
       {onRetry && (
         <Button

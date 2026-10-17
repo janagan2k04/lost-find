@@ -2,7 +2,7 @@ import type { PostSummary } from '@lostfind/shared';
 import { Image } from 'expo-image';
 import { StyleSheet, View } from 'react-native';
 import { radius, sizes, spacing } from '@/theme';
-import { formatDate } from '@/utils/format';
+import { facultyLabel, formatDate } from '@/utils/format';
 import { AppText } from './AppText';
 import { Badge } from './Badge';
 import { Card } from './Card';
@@ -12,16 +12,31 @@ import { ItemThumbnail } from './ItemThumbnail';
 type ItemCardProps = {
   post: Pick<
     PostSummary,
-    'title' | 'status' | 'locationText' | 'itemDate' | 'description' | 'thumbnailUrl' | 'category'
+    | 'type'
+    | 'title'
+    | 'status'
+    | 'locationText'
+    | 'faculty'
+    | 'facultyOther'
+    | 'itemDate'
+    | 'description'
+    | 'thumbnailUrl'
+    | 'category'
   >;
   onPress: () => void;
 };
 
 /**
- * List row for a found or lost post (Design System → Item Card).
+ * List row for a found or lost post.
  * Left: the first photo, or the category's ItemThumbnail when there is none.
+ * The pin line shows the faculty for found posts and the location for lost posts,
+ * which have no faculty.
  */
 export function ItemCard({ post, onPress }: ItemCardProps) {
+  const place =
+    post.type === 'FOUND' && post.faculty
+      ? facultyLabel(post.faculty, post.facultyOther)
+      : post.locationText;
   return (
     <Card onPress={onPress} accessibilityLabel={`${post.title}, ${post.status.toLowerCase()}`}>
       <View style={styles.row}>
@@ -40,7 +55,7 @@ export function ItemCard({ post, onPress }: ItemCardProps) {
           <View style={styles.metaRow}>
             <Icon name="map-pin" size="sm" color="muted" />
             <AppText variant="body" color="secondary" numberOfLines={1} style={styles.flex}>
-              {post.locationText}
+              {place}
             </AppText>
           </View>
           <View style={styles.metaRow}>

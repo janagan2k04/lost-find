@@ -1,6 +1,6 @@
 /**
  * Field limits used by both the forms (counters, validation) and the API.
- * Values follow the UI and PLAN.md section 9.
+ * Values follow the UI.
  */
 export const LIMITS = {
   titleMax: 100, // 9.8
@@ -14,7 +14,7 @@ export const LIMITS = {
   registrationNoMax: 30,
   photosMax: 5, // 9.7
   photoMaxBytes: 3 * 1024 * 1024, // 9.7
-  photoLongestSide: 1600, // resized on the phone before upload (PLAN.md section 2)
+  photoLongestSide: 1600, // resized on the phone before upload
   profilePhotoSide: 512, // 9.14
   passwordMin: 8, // must match the password policy set in the Asgardeo console
   passwordMax: 30, // Asgardeo's default maximum; confirm in the B0 spike

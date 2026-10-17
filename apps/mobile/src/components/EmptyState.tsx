@@ -12,7 +12,7 @@ type EmptyStateProps = {
   action?: { label: string; onPress: () => void };
 };
 
-/** Centred "nothing here" block (faculty-admin-pending-registrations-empty.svg). */
+/** Centred "nothing here" block. */
 export function EmptyState({ icon, title, message, action }: EmptyStateProps) {
   return (
     <View style={styles.wrap}>

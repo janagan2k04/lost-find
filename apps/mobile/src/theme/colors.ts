@@ -1,5 +1,5 @@
 /**
- * Colour tokens from `UIs/Design System Docs (3).png` (Figma "Color collection").
+ * Colour tokens.
  *
  * `palette` holds the primitives. Screens and components must use the semantic `colors`
  * tokens, never the primitives or raw hex values, so the palette can change in one place.
@@ -11,6 +11,7 @@ export const palette = {
   amber200: '#F8D58A',
   blue500: '#1877F2',
   blue300: '#8EC5F7',
+  blue100: '#DCEBF8',
   blue50: '#EAF4FE',
   red600: '#DC2626',
   red500: '#E11D48',
@@ -38,6 +39,7 @@ export const colors = {
     surface: palette.white,
     muted: palette.gray100,
     info: palette.blue50,
+    launch: palette.blue100, // top of the launch screen gradient (also the native splash colour)
     success: palette.green100,
     danger: palette.red100,
   },
@@ -73,7 +75,7 @@ export const colors = {
 } as const;
 
 /**
- * Colours used only inside the ItemThumbnail illustrations (Design System → Item Thumbnail).
+ * Colours used only inside the ItemThumbnail illustrations.
  * They are artwork, not UI colours, so they live apart from the semantic tokens.
  */
 export const illustration = {

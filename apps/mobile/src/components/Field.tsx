@@ -5,12 +5,14 @@ import { AppText } from './AppText';
 
 type FieldProps = {
   label?: string;
-  /** Shows the red star after the label (Design System → Input "Required"). */
+  /** Shows the red star after the label. */
   required?: boolean;
   /** Error message under the field. Takes the place of the helper text. */
   error?: string;
   /** Grey hint under the field, e.g. "This number will be shown to interested users." */
   helper?: string;
+  /** Small grey note at the right end of the label row, e.g. "Add up to 5 photos". */
+  aside?: string;
   children: ReactNode;
 };
 
@@ -18,18 +20,25 @@ type FieldProps = {
  * Label above, control, then error or helper below. Shared by Input, Select, DateField
  * and RadioGroup so every form field lines up the same way.
  */
-export function Field({ label, required, error, helper, children }: FieldProps) {
+export function Field({ label, required, error, helper, aside, children }: FieldProps) {
   return (
     <View style={styles.field}>
       {label && (
-        <AppText variant="field">
-          {label}
-          {required && (
-            <AppText variant="field" color="required">
-              {' *'}
+        <View style={styles.labelRow}>
+          <AppText variant="field" style={styles.label}>
+            {label}
+            {required && (
+              <AppText variant="field" color="required">
+                {' *'}
+              </AppText>
+            )}
+          </AppText>
+          {aside && (
+            <AppText variant="counter" color="secondary">
+              {aside}
             </AppText>
           )}
-        </AppText>
+        </View>
       )}
       {children}
       {error ? (
@@ -65,4 +74,6 @@ export const fieldBoxStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   field: { gap: spacing.xs },
+  labelRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  label: { flex: 1 },
 });

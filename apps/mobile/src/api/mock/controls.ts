@@ -25,7 +25,10 @@ export type MockControls = {
 };
 
 export const defaultControls: MockControls = {
-  role: 'STUDENT',
+  // Start as Rajkumar Janagan, the super admin (also the UCSC faculty admin). Release APKs
+  // have no gallery to switch roles, and this role reaches student, faculty admin and
+  // super admin features. Tests pick their role through resetMock().
+  role: 'SUPER_ADMIN',
   accountState: 'APPROVED',
   signedIn: true, // start signed in so the gallery smoke test works straight away
   forceEmpty: false,

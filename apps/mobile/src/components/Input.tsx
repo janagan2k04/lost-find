@@ -33,12 +33,17 @@ type InputProps = Pick<
   secure?: boolean;
   /** Taller box for descriptions; the counter moves to the bottom right. */
   multiline?: boolean;
+  /**
+   * Read-only "Verified Details" field: grey box, grey text and a lock
+   * icon on the right. Implies `editable={false}`.
+   */
+  locked?: boolean;
   /** Lets react-hook-form focus the field on a validation error. */
   ref?: Ref<TextInput>;
 };
 
 /**
- * Text field (Design System → Input): label above, 40 px box, optional leading icon.
+ * Text field: label above, 40 px box, optional leading icon.
  * Works with react-hook-form through `Controller` (value / onChangeText / onBlur / ref).
  */
 export function Input({
@@ -54,10 +59,12 @@ export function Input({
   showCounter = false,
   secure = false,
   multiline = false,
-  editable = true,
+  editable: editableProp = true,
+  locked = false,
   ref,
   ...textInputProps
 }: InputProps) {
+  const editable = editableProp && !locked;
   const [focused, setFocused] = useState(false);
   const [hidden, setHidden] = useState(true);
   const counter = showCounter && maxLength ? `${value.length}/${maxLength}` : null;
@@ -96,7 +103,7 @@ export function Input({
             placeholderTextColor={colors.text.placeholder}
             textAlignVertical={multiline ? 'top' : 'center'}
             accessibilityLabel={label}
-            style={[styles.input, multiline && styles.multilineInput]}
+            style={[styles.input, multiline && styles.multilineInput, locked && styles.lockedInput]}
           />
           {multiline && counter && (
             <AppText variant="counter" color="secondary" align="right">
@@ -109,6 +116,7 @@ export function Input({
             {counter}
           </AppText>
         )}
+        {locked && <Icon name="lock" size="lg" color="muted" />}
         {secure && (
           <Pressable
             onPress={() => setHidden((h) => !h)}
@@ -137,5 +145,6 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   multilineIcon: { paddingTop: spacing.xs },
+  lockedInput: { color: colors.text.secondary },
   multilineInput: { minHeight: sizes.textarea - spacing.xl },
 });

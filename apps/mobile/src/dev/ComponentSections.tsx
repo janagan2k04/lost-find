@@ -49,7 +49,7 @@ import {
 import { colors, sizes, spacing } from '@/theme';
 import { Example, GallerySection } from './GallerySection';
 
-/** Gallery section 6: every component in every variant and state (phase-0-guide step 9). */
+/** Gallery section 6: every component in every variant and state. */
 
 const noop = () => {};
 const variants: ButtonVariant[] = ['primary', 'outline', 'danger'];
@@ -302,6 +302,11 @@ export function DisplaySection() {
           <RoleBadge label="Faculty Admin - UCSC" />
           <Avatar fullName="Nimal Fernando" />
           <Avatar fullName="Rajkumar Janagan" size="lg" />
+          <Avatar
+            fullName="Rajkumar Janagan"
+            size="lg"
+            badge={{ icon: 'pencil', onPress: noop, accessibilityLabel: 'Edit profile' }}
+          />
         </View>
       </Example>
       <Example label="SearchInput">
@@ -357,8 +362,11 @@ export function CardSection() {
         <ItemCard
           onPress={noop}
           post={{
+            type: 'FOUND',
             title: 'Black Wallet',
             status: 'ACTIVE',
+            faculty: 'Arts',
+            facultyOther: null,
             locationText: 'Arts canteen, near the cashier',
             itemDate: '2026-09-28',
             description: 'Lost my black wallet with cards inside near the canteen.',
@@ -369,8 +377,11 @@ export function CardSection() {
         <ItemCard
           onPress={noop}
           post={{
+            type: 'LOST',
             title: 'Samsung Phone',
-            status: 'RETURNED',
+            status: 'FOUND',
+            faculty: null,
+            facultyOther: null,
             locationText: 'Lecture hall S104',
             itemDate: '2026-09-20',
             description: 'Blue Samsung phone with a cracked screen protector.',

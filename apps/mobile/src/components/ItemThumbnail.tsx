@@ -4,7 +4,7 @@ import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { illustration as c, radius, sizes } from '@/theme';
 import { Icon, type IconName } from './Icon';
 
-/** The 8 illustrations in Design System → Item Thumbnail. */
+/** The 8 category illustrations. */
 export type ThumbnailKind =
   'wallet' | 'keys' | 'bottle' | 'idCard' | 'bag' | 'calculator' | 'headphones' | 'glasses';
 
@@ -20,8 +20,8 @@ export const thumbnailKinds: ThumbnailKind[] = [
 ];
 
 /**
- * Category → illustration. Phone, Books, Documents and Other have no illustration in the
- * design yet (phase-0-guide step 8), so they show a category icon on a neutral tile.
+ * Category → illustration. Phone, Books, Documents and Other have no illustration,
+ * so they show a category icon on a neutral tile.
  */
 const byCategory: Record<Category, ThumbnailKind | IconName> = {
   Wallet: 'wallet',

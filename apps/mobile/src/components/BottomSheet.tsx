@@ -14,7 +14,7 @@ type BottomSheetProps = {
 
 /**
  * Sheet that slides up over a scrim. Used by Select now, and by the filter sheets
- * (category, faculty, date range, status) in Phase U.
+ * (category, faculty, date range, status).
  */
 export function BottomSheet({ visible, onClose, title, children }: BottomSheetProps) {
   const insets = useSafeAreaInsets();

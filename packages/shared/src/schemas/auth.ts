@@ -3,13 +3,13 @@ import { FACULTY_OPTIONS, GENDERS } from '../enums';
 import { LIMITS } from '../limits';
 
 /**
- * Registration and verification (FR01).
+ * Registration and verification.
  *
  * There are no login, forgot-password or change-password schemas: Asgardeo handles
- * those on its own pages (PLAN.md section 2.1).
+ * those on its own pages.
  */
 
-/** University addresses only, e.g. 2024cs086@stu.ucsc.cmb.ac.lk (PLAN.md 9.3). */
+/** University addresses only, e.g. 2024cs086@stu.ucsc.cmb.ac.lk. */
 export const universityEmailSchema = z
   .string()
   .trim()
@@ -25,7 +25,7 @@ export const passwordSchema = z
   .min(LIMITS.passwordMin, `At least ${LIMITS.passwordMin} characters`)
   .max(LIMITS.passwordMax, `At most ${LIMITS.passwordMax} characters`);
 
-/** Body of `POST /auth/register` and the Register form (03-register.svg). */
+/** Body of `POST /auth/register` and the Register form. */
 export const registerSchema = z
   .object({
     fullName: z.string().trim().min(1, 'Enter your full name').max(LIMITS.fullNameMax),

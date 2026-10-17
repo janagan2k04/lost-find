@@ -22,7 +22,7 @@ import { colors, screenMargin } from '@/theme';
 
 /**
  * Component gallery (development builds only). Sections follow the order of
- * `UIs/Design System Docs (3).png`, so the two can be compared side by side.
+ * the design system sheet, so the two can be compared side by side.
  */
 export default function Gallery() {
   return (

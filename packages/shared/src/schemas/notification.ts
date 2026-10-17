@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { NOTIFICATION_TYPES } from '../enums';
 import { dateTimeSchema, idSchema } from './common';
 
-/** One row on the Notifications tab (notifications.svg). */
+/** One row on the Notifications tab. */
 export const notificationSchema = z.object({
   id: idSchema,
   type: z.enum(NOTIFICATION_TYPES),

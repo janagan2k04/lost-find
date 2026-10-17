@@ -1,6 +1,6 @@
 import { ROLES, type Role } from '@lostfind/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/api';
 import { mockControls, resetDb, useMockControls, type MockAccountState } from '@/api/mock';
@@ -11,7 +11,8 @@ import { GallerySection } from './GallerySection';
 
 /**
  * Gallery section 7: the mock API dev switcher and a smoke test that calls the client.
- * Changing a control refetches every query, so open screens update straight away.
+ * Changing a control refetches every query (the root layout subscribes), so open screens
+ * update straight away.
  */
 
 const roleLabels: Record<Role, string> = {
@@ -29,9 +30,6 @@ const accountStates: { value: MockAccountState; label: string }[] = [
 
 export function MockControlsSection() {
   const controls = useMockControls();
-
-  // Refetch everything whenever a control changes.
-  useEffect(() => mockControls.subscribe(() => void queryClient.invalidateQueries()), []);
 
   return (
     <GallerySection title="Mock controls">

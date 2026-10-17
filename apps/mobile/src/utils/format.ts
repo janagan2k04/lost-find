@@ -44,3 +44,17 @@ export function initials(fullName: string): string {
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? '') : '';
   return (first + last).toUpperCase();
 }
+
+/**
+ * Faculty name as the post screens show it: "Arts" → "Arts Faculty", "UCSC" stays "UCSC".
+ * For "Other" the typed name is shown instead.
+ */
+export function facultyLabel(faculty: string, facultyOther?: string | null): string {
+  if (faculty === 'Other') return facultyOther || 'Other';
+  return faculty === 'UCSC' ? faculty : `${faculty} Faculty`;
+}
+
+/** Category as shown on the details screen: "Other" → the typed category. */
+export function categoryLabel(category: string, categoryOther?: string | null): string {
+  return category === 'Other' ? categoryOther || 'Other' : category;
+}

@@ -1,5 +1,5 @@
 /**
- * Spacing, radius, component sizes and elevation from the Design System.
+ * Spacing, radius, component sizes and elevation.
  * Lay screens out with these values and flexbox, not with pixel positions copied from the SVGs.
  */
 
@@ -43,11 +43,18 @@ export const sizes = {
   borderStrong: 1.5, // outline and danger buttons
   unreadDot: 6,
   icon: { xs: 14, sm: 16, md: 18, lg: 20, xl: 22, default: 24 },
+  fab: 56, // floating "+" on My Posts
+  detailPhoto: 210, // photo area on the item details screens
+  carouselDot: 6, // page dots under the detail photos
+  welcomeWave: 56, // amber wave above the buttons on Welcome
+  welcomeFade: 96, // white-to-clear fade at the top of the campus photo
+  launchLoader: 32, // spinning ring under the logo on the launch screen
+  launchLoaderStroke: 4,
 } as const;
 
 /**
  * "Elevation/Header" and "Elevation/Nav": a 10 px navy fade at 8% opacity,
- * read from the gradients in `UIs/Home.svg`. `boxShadow` needs the New Architecture.
+ * matching the design's gradients. `boxShadow` needs the New Architecture.
  */
 export const elevation = {
   header: { boxShadow: '0px 4px 10px rgba(10, 26, 79, 0.08)' },

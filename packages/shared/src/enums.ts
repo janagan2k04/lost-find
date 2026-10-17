@@ -1,9 +1,9 @@
 /**
  * Fixed value lists shared by the mobile app and the API.
- * Changing a value here changes the API contract (PLAN.md sections 3 and 4).
+ * Changing a value here changes the API contract.
  */
 
-/** Faculties of the University of Colombo (FR11). "Other" is offered separately in the forms. */
+/** Faculties of the University of Colombo. "Other" is offered separately in the forms. */
 export const FACULTIES = [
   'Arts',
   'UCSC',
@@ -15,10 +15,10 @@ export const FACULTIES = [
   'Technology',
 ] as const;
 
-/** Faculty choices in dropdowns: the faculties plus "Other", which opens a text field (FR11, PLAN.md 9.10). */
+/** Faculty choices in dropdowns: the faculties plus "Other", which opens a text field. */
 export const FACULTY_OPTIONS = [...FACULTIES, 'Other'] as const;
 
-/** Item categories (FR12). "Other" opens a text field. */
+/** Item categories. "Other" opens a text field. */
 export const CATEGORIES = [
   'Wallet',
   'Phone',
@@ -30,7 +30,7 @@ export const CATEGORIES = [
   'Other',
 ] as const;
 
-/** Roles. Stored in Neon and checked by the API, never in Asgardeo (PLAN.md 2.1). */
+/** Roles. Stored in Neon and checked by the API, never in Asgardeo. */
 export const ROLES = ['STUDENT', 'FACULTY_ADMIN', 'SUPER_ADMIN'] as const;
 
 /** Account lifecycle: register → verify email (Asgardeo) → admin approval. */
@@ -46,7 +46,7 @@ export const GENDERS = ['MALE', 'FEMALE', 'OTHER'] as const;
 
 export const POST_TYPES = ['FOUND', 'LOST'] as const;
 
-/** Found posts are Active or Returned (FR19); lost posts are Active or Found (FR32). */
+/** Found posts are Active or Returned; lost posts are Active or Found. */
 export const FOUND_STATUSES = ['ACTIVE', 'RETURNED'] as const;
 export const LOST_STATUSES = ['ACTIVE', 'FOUND'] as const;
 export const POST_STATUSES = ['ACTIVE', 'RETURNED', 'FOUND'] as const;
@@ -61,7 +61,7 @@ export const NOTIFICATION_TYPES = [
 ] as const;
 
 /**
- * Why a signed-in user can't use the app yet (PLAN.md sections 2.1 and 4, FR02–FR03).
+ * Why a signed-in user can't use the app yet.
  * Wrong password and unverified email are handled on Asgardeo's sign-in page, not by us.
  */
 export const ACCOUNT_BLOCK_CODES = ['PENDING_APPROVAL', 'REJECTED', 'NOT_REGISTERED'] as const;
@@ -74,7 +74,7 @@ export const ERROR_CODES = [
   'FORBIDDEN', // 403, wrong role or not the owner
   'NOT_FOUND', // 404
   'CONFLICT', // 409, e.g. email already registered
-  'POST_CLOSED', // 409, a Returned / Found post can't be changed back (PLAN.md 9.13)
+  'POST_CLOSED', // 409, a Returned / Found post can't be changed back
   'RATE_LIMITED', // 429
   'SERVER_ERROR', // 500
   'NOT_IMPLEMENTED', // 501, http client areas not built yet

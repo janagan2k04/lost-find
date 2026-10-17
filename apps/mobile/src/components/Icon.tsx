@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Backpack,
   Bell,
   BookOpen,
   Building2,
@@ -15,13 +16,17 @@ import {
   EyeOff,
   FileText,
   GraduationCap,
+  Hourglass,
   House,
+  IdCard,
   Image,
   Info,
+  KeyRound,
   Lock,
   LogIn,
   LogOut,
   Mail,
+  MailCheck,
   MapPin,
   Pencil,
   PencilLine,
@@ -39,6 +44,9 @@ import {
   TriangleAlert,
   User,
   UserCheck,
+  UserMinus,
+  UserPlus,
+  Users,
   UserX,
   Wallet,
   WifiOff,
@@ -49,13 +57,13 @@ import { colors, sizes, type IconColor } from '@/theme';
 
 /**
  * Every icon the app may use, keyed by its Lucide name.
- * The first block is the Design System icon set; the rest are used by the admin
+ * The first block is the core icon set; the rest are used by the admin
  * screens (shield-check, user-check, user-x, graduation-cap, building-2, check),
  * the item categories (smartphone, book-open) and the state components.
  * Limiting the map keeps screens from pulling in random icons.
  */
 const icons = {
-  // Design System → Icons
+  // Core icons
   'arrow-left': ArrowLeft,
   'arrow-right': ArrowRight,
   'chevron-down': ChevronDown,
@@ -96,9 +104,18 @@ const icons = {
   'graduation-cap': GraduationCap,
   'building-2': Building2,
   check: Check,
+  users: Users, // Manage Users row on the super admin profile
+  'user-minus': UserMinus, // Revoke dialog
+  // Account states (check your email, waiting for approval, not registered)
+  'mail-check': MailCheck,
+  hourglass: Hourglass,
+  'user-plus': UserPlus,
   // Item categories without a design-system icon
   smartphone: Smartphone,
   'book-open': BookOpen,
+  'key-round': KeyRound,
+  'id-card': IdCard,
+  backpack: Backpack,
   // State components
   'triangle-alert': TriangleAlert,
   'wifi-off': WifiOff,
@@ -110,7 +127,7 @@ export type IconSize = keyof typeof sizes.icon;
 
 type IconProps = {
   name: IconName;
-  /** xs 14 · sm 16 · md 18 · lg 20 · xl 22 · default 24 (Design System → Icons). */
+  /** xs 14 · sm 16 · md 18 · lg 20 · xl 22 · default 24. */
   size?: IconSize;
   color?: IconColor;
 };

@@ -1,7 +1,7 @@
 import type { TextStyle } from 'react-native';
 
 /**
- * Text styles from the Design System "Typography" section. Inter throughout.
+ * Text styles. Inter throughout.
  *
  * On Android the weight is chosen by font family name (one file per weight);
  * `fontWeight: 'bold'` alone would fall back to a synthetic bold.

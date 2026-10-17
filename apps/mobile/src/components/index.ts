@@ -15,7 +15,7 @@ export { RadioGroup } from './RadioGroup';
 export { Checkbox } from './Checkbox';
 export { BottomSheet } from './BottomSheet';
 
-// Design system (Design System Docs PNG)
+// Design system
 export { Button, type ButtonSize, type ButtonVariant } from './Button';
 export { Badge } from './Badge';
 export { PhotoTile } from './PhotoTile';
@@ -40,3 +40,15 @@ export { Header } from './Header';
 
 // States
 export { LoadingState, ErrorState, OfflineBanner } from './States';
+
+// Composed from the components above
+export { ActionSheet, type SheetAction } from './ActionSheet';
+export { DetailRows } from './DetailRows';
+export { Fab } from './Fab';
+export { DateRangeSheet, MultiSelectSheet } from './FilterSheets';
+export { InfoBox } from './InfoBox';
+export { LaunchScreen } from './LaunchScreen';
+export { NotificationCard } from './NotificationCard';
+export { PhotoCarousel } from './PhotoCarousel';
+export { StatusPanel } from './StatusPanel';
+export { TextDocument, type DocumentSection } from './TextDocument';

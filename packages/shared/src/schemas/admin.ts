@@ -1,9 +1,9 @@
 import { z } from 'zod';
 import { FACULTY_OPTIONS, ROLES } from '../enums';
-import { dateSchema, dateTimeSchema, idSchema } from './common';
+import { dateSchema, dateTimeSchema, idSchema, page } from './common';
 
 /**
- * Admin screens (FR02, FR07–FR09). The API checks the role on every route;
+ * Admin screens. The API checks the role on every route;
  * a faculty admin only ever gets their own faculty's data.
  */
 
@@ -17,6 +17,15 @@ export const pendingRegistrationSchema = z.object({
   faculty: z.enum(FACULTY_OPTIONS),
   facultyOther: z.string().nullable(),
   requestedAt: dateTimeSchema, // when the email was verified
+});
+
+/**
+ * Response of `GET /admin/registrations`: a normal page plus `total`, the number of pending
+ * registrations matching the query. The admin profile shows it on the count pill and the list
+ * shows "N pending requests".
+ */
+export const pendingRegistrationPageSchema = page(pendingRegistrationSchema).extend({
+  total: z.number().int().nonnegative(),
 });
 
 /** Query of `GET /admin/registrations`. The filters are super admin only. */
@@ -47,6 +56,7 @@ export const userListQuerySchema = z.object({
 });
 
 export type PendingRegistration = z.infer<typeof pendingRegistrationSchema>;
+export type PendingRegistrationPage = z.infer<typeof pendingRegistrationPageSchema>;
 export type RegistrationListQuery = z.infer<typeof registrationListQuerySchema>;
 export type AdminUser = z.infer<typeof adminUserSchema>;
 export type UserListQuery = z.infer<typeof userListQuerySchema>;

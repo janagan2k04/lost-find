@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, radius, sizes, spacing, type TextColor } from '@/theme';
 import { AppText } from './AppText';
 
-/** Look of each status: Active is green, Returned / Found are blue (Design System → Badge). */
+/** Look of each status: Active is green, Returned / Found are blue. */
 const looks: Record<PostStatus, { label: string; bg: string; text: TextColor }> = {
   ACTIVE: { label: 'Active', bg: colors.bg.success, text: 'success' },
   RETURNED: { label: 'Returned', bg: colors.bg.info, text: 'link' },

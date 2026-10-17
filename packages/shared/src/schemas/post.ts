@@ -4,7 +4,7 @@ import { LIMITS } from '../limits';
 import { dateSchema, dateTimeSchema, idSchema } from './common';
 
 /**
- * Found and lost posts (FR10–FR40).
+ * Found and lost posts.
  * The contact number is accepted on create / update but is NEVER part of a list or detail
  * response — it only comes from `POST /posts/:id/reveal-contact` (CLAUDE.md rule).
  */
@@ -20,16 +20,16 @@ const postBase = z.object({
   category: z.enum(CATEGORIES, 'Select a category'),
   categoryOther: z.string().trim().max(LIMITS.categoryOtherMax).optional(),
   locationText: z.string().trim().min(1, 'Enter the location').max(LIMITS.locationMax),
-  itemDate: dateSchema, // found date or lost date
+  itemDate: z.iso.date('Select the date'), // found date or lost date, YYYY-MM-DD
   photoUrls: z.array(z.string().min(1)).max(LIMITS.photosMax, `Up to ${LIMITS.photosMax} photos`),
   contactNumber: contactNumberSchema,
 });
 
-/** "Other" category needs its text field filled (PLAN.md 9.10). */
+/** "Other" category needs its text field filled. */
 const categoryOtherFilled = (v: { category: string; categoryOther?: string }) =>
   v.category !== 'Other' || (v.categoryOther ?? '').length > 0;
 
-/** Found post: faculty required, at least one photo (FR10, FR11, PLAN.md 9.7). */
+/** Found post: faculty required, at least one photo. */
 export const createFoundPostSchema = postBase.extend({
   type: z.literal('FOUND'),
   faculty: z.enum(FACULTY_OPTIONS, 'Select the faculty'),
@@ -38,25 +38,41 @@ export const createFoundPostSchema = postBase.extend({
   photoUrls: postBase.shape.photoUrls.min(1, 'Add at least one photo'),
 });
 
-/** Lost post: no faculty, photos optional (FR29, PLAN.md 9.7). */
+/** Lost post: no faculty, photos optional. */
 export const createLostPostSchema = postBase.extend({
   type: z.literal('LOST'),
   description: z.string().trim().min(1, 'Enter a description').max(LIMITS.lostDescriptionMax),
 });
 
+/** "Other" faculty needs its text field filled. Found posts only. */
+const facultyOtherFilled = (v: { type: string; faculty?: string; facultyOther?: string }) =>
+  v.type !== 'FOUND' || v.faculty !== 'Other' || (v.facultyOther ?? '').length > 0;
+
+const categoryOtherIssue = { message: 'Enter the category', path: ['categoryOther'] };
+const facultyOtherIssue = { message: 'Enter the faculty', path: ['facultyOther'] };
+
 /** Body of `POST /posts`. */
 export const createPostSchema = z
   .discriminatedUnion('type', [createFoundPostSchema, createLostPostSchema])
-  .refine(categoryOtherFilled, { message: 'Enter the category', path: ['categoryOther'] })
-  .refine((v) => v.type !== 'FOUND' || v.faculty !== 'Other' || (v.facultyOther ?? '').length > 0, {
-    message: 'Enter the faculty',
-    path: ['facultyOther'],
-  });
+  .refine(categoryOtherFilled, categoryOtherIssue)
+  .refine(facultyOtherFilled, facultyOtherIssue);
+
+/**
+ * The same rules as `createPostSchema`, one schema per post type. The Post Found Item and
+ * Post Lost Item forms validate with these, so the app and the API reject exactly the same input.
+ */
+export const foundPostFormSchema = createFoundPostSchema
+  .refine(categoryOtherFilled, categoryOtherIssue)
+  .refine(facultyOtherFilled, facultyOtherIssue);
+export const lostPostFormSchema = createLostPostSchema.refine(
+  categoryOtherFilled,
+  categoryOtherIssue,
+);
 
 /** Body of `PATCH /posts/:id`. The edit form sends the whole post; the type can't change. */
 export const updatePostSchema = createPostSchema;
 
-/** Body of `PATCH /posts/:id/status` (FR20, FR33). */
+/** Body of `PATCH /posts/:id/status`. */
 export const setPostStatusSchema = z.object({ status: z.enum(POST_STATUSES) });
 
 /** One row in Home / My Posts. No contactNumber. */
@@ -73,7 +89,7 @@ export const postSummarySchema = z.object({
   description: z.string(),
   status: z.enum(POST_STATUSES),
   thumbnailUrl: z.string().nullable(), // first photo, or null → ItemThumbnail
-  createdAt: dateTimeSchema, // Posted Date (FR15)
+  createdAt: dateTimeSchema, // Posted Date
   isOwner: z.boolean(),
 });
 
@@ -83,10 +99,10 @@ export const postDetailSchema = postSummarySchema.extend({
   postedBy: z.object({ fullName: z.string(), faculty: z.string() }),
 });
 
-/** Response of `POST /posts/:id/reveal-contact` (FR28, FR40). */
+/** Response of `POST /posts/:id/reveal-contact`. */
 export const revealContactResponseSchema = z.object({ contactNumber: z.string() });
 
-/** Query of `GET /posts` (FR21–26, FR34–38). Multi-select filters are arrays. */
+/** Query of `GET /posts`. Multi-select filters are arrays. */
 export const postListQuerySchema = z.object({
   type: z.enum(POST_TYPES),
   status: z.array(z.enum(POST_STATUSES)).optional(),

@@ -6,7 +6,8 @@ import { CountPill } from './Pills';
 import { Toggle } from './Toggle';
 
 type ListRowProps = {
-  icon: IconName;
+  /** Leading icon. Settings rows have none. */
+  icon?: IconName;
   label: string;
   /** Navigation rows: press handler, shows a chevron. */
   onPress?: () => void;
@@ -22,7 +23,7 @@ type ListRowProps = {
   divider?: boolean;
 };
 
-/** Row on Profile and Settings: icon, label, then a count, toggle, value or chevron. */
+/** Row on Profile and Settings: optional icon, label, then a count, toggle, value or chevron. */
 export function ListRow({
   icon,
   label,
@@ -36,7 +37,7 @@ export function ListRow({
   const danger = tone === 'danger';
   const content = (
     <>
-      <Icon name={icon} color={danger ? 'danger' : 'default'} />
+      {icon && <Icon name={icon} color={danger ? 'danger' : 'default'} />}
       <AppText
         variant={danger ? 'labelLarge' : 'bodyLarge'}
         color={danger ? 'danger' : 'primary'}

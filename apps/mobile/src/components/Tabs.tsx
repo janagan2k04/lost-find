@@ -9,7 +9,7 @@ type TabsProps<T extends string> = {
 };
 
 /**
- * Two-segment underline tabs: Found Items / Lost Items (Home.svg), Students / Faculty Admins.
+ * Two-segment underline tabs: Found Items / Lost Items, Students / Faculty Admins.
  * The active tab has a blue bold label and a 3 px blue underline.
  */
 export function Tabs<T extends string>({ items, value, onChange }: TabsProps<T>) {

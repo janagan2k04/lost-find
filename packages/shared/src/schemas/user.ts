@@ -5,7 +5,7 @@ import { idSchema } from './common';
 
 /**
  * Response of `GET /me`: the signed-in user's profile.
- * Faculty, degree programme, registration number and email are locked after approval (PLAN.md 9.14).
+ * Faculty, degree programme, registration number and email are locked after approval.
  */
 export const meSchema = z.object({
   id: idSchema,

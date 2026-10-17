@@ -8,7 +8,7 @@ type ToggleProps = {
   accessibilityLabel?: string;
 };
 
-/** 40 × 22 on/off switch (Design System → Toggle). On = blue track, off = grey track. */
+/** 40 × 22 on/off switch. On = blue track, off = grey track. */
 export function Toggle({
   value,
   onValueChange,

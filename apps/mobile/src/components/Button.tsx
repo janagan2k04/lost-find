@@ -59,7 +59,7 @@ const heights: Record<ButtonSize, number> = {
   small: sizes.buttonSmall,
 };
 
-/** Pill button (Design System → Button). */
+/** Pill button. */
 export function Button({
   label,
   onPress,
@@ -102,7 +102,7 @@ export function Button({
       ) : (
         <View style={styles.content}>
           {leadingIcon && <Icon name={leadingIcon} size={iconSize} color={v.icon} />}
-          <AppText variant={textVariant} color={v.text}>
+          <AppText variant={textVariant} color={v.text} numberOfLines={1}>
             {label}
           </AppText>
           {trailingIcon && <Icon name={trailingIcon} size={iconSize} color={v.icon} />}

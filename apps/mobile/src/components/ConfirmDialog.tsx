@@ -20,8 +20,8 @@ type ConfirmDialogProps = {
 };
 
 /**
- * Confirmation over a 50% scrim (super-admin-promote-confirm 1.svg,
- * faculty-admin-reject-registration-confirm.svg). Also used for Delete Post and Mark as Returned / Found.
+ * Confirmation over a 50% scrim: Promote, Revoke and Reject.
+ * Also used for Delete Post and Mark as Returned / Found.
  */
 export function ConfirmDialog({
   visible,

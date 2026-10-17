@@ -1,0 +1,13 @@
+node_modules
+package-lock.json
+apps/mobile/android
+apps/mobile/ios
+apps/mobile/.expo
+docs
+UIs
+tmp
+coverage
+*.md
+.expo
+.idea
+apps/mobile/assets

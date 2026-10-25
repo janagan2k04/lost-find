@@ -1,0 +1,179 @@
+// Database schema for the Lost Find API (Neon PostgreSQL).
+//
+// Passwords, email-verification tokens and refresh tokens are NOT stored here:
+// Asgardeo holds them. Roles, approval status and faculty scoping live here and
+// are checked by the API on every request.
+//
+// Rules Prisma can't express (status per post type, photo positions, lost posts
+// have no faculty) are CHECK constraints added by hand in the first migration.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  STUDENT
+  FACULTY_ADMIN
+  SUPER_ADMIN
+}
+
+enum AccountStatus {
+  PENDING_EMAIL // created in Asgardeo, verification link not clicked yet
+  PENDING_APPROVAL // email verified, waiting for an admin
+  APPROVED
+  REJECTED // the Asgardeo user is deleted, so the student may register again
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PostType {
+  FOUND
+  LOST
+}
+
+// Found posts use ACTIVE / RETURNED, lost posts ACTIVE / FOUND (CHECK constraint).
+enum PostStatus {
+  ACTIVE
+  RETURNED
+  FOUND
+}
+
+enum NotificationType {
+  ACCOUNT_APPROVED
+  ACCOUNT_REJECTED
+  ROLE_PROMOTED
+  ROLE_REVOKED
+  GENERAL
+}
+
+model Faculty {
+  id          Int     @id @default(autoincrement())
+  name        String  @unique
+  // Address domain used by this faculty, e.g. "stu.ucsc.cmb.ac.lk". Null until known;
+  // until then any ".cmb.ac.lk" address is accepted.
+  emailDomain String? @map("email_domain")
+
+  users User[]
+  posts Post[]
+
+  @@map("faculties")
+}
+
+model User {
+  id              String        @id @default(uuid(7)) @db.Uuid
+  fullName        String        @map("full_name")
+  gender          Gender
+  // Null when the student picked "Other"; facultyOther then holds what they typed.
+  facultyId       Int?          @map("faculty_id")
+  facultyOther    String?       @map("faculty_other")
+  degreeProgramme String        @map("degree_programme")
+  registrationNo  String        @map("registration_no")
+  email           String        @unique
+  // The Asgardeo user id, which is the `sub` of every access token. Cleared when a
+  // registration is rejected (the Asgardeo user is deleted then).
+  asgardeoUserId  String?       @unique @map("asgardeo_user_id")
+  photoUrl        String?       @map("photo_url")
+  role            Role          @default(STUDENT)
+  status          AccountStatus @default(PENDING_EMAIL)
+  // When the API first saw the email verified; shown as "requested" on Pending Registrations.
+  emailVerifiedAt DateTime?     @map("email_verified_at") @db.Timestamptz(3)
+  approvedById    String?       @map("approved_by") @db.Uuid
+  approvedAt      DateTime?     @map("approved_at") @db.Timestamptz(3)
+  pushEnabled     Boolean       @default(true) @map("push_enabled")
+  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  faculty       Faculty?        @relation(fields: [facultyId], references: [id])
+  approvedBy    User?           @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
+  approved      User[]          @relation("ApprovedBy")
+  posts         Post[]
+  notifications Notification[]
+  reveals       ContactReveal[]
+
+  @@index([status, facultyId])
+  @@map("users")
+}
+
+model Post {
+  id            String     @id @default(uuid(7)) @db.Uuid
+  type          PostType
+  userId        String     @map("user_id") @db.Uuid
+  title         String
+  // One of the shared CATEGORIES; validated by the API.
+  category      String
+  categoryOther String?    @map("category_other")
+  // Found posts only. Null with facultyOther set when "Other" was picked.
+  facultyId     Int?       @map("faculty_id")
+  facultyOther  String?    @map("faculty_other")
+  locationText  String     @map("location_text")
+  // Date found or date lost (a calendar date, no time).
+  itemDate      DateTime   @map("item_date") @db.Date
+  description   String
+  // Never returned in list or detail responses, only by reveal-contact.
+  contactNumber String     @map("contact_number")
+  status        PostStatus @default(ACTIVE)
+  createdAt     DateTime   @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt     DateTime   @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user    User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  faculty Faculty?        @relation(fields: [facultyId], references: [id])
+  photos  PostPhoto[]
+  reveals ContactReveal[]
+
+  @@index([type, status, itemDate])
+  @@index([facultyId])
+  @@index([category])
+  @@index([userId])
+  @@map("posts")
+}
+
+model PostPhoto {
+  id       String @id @default(uuid(7)) @db.Uuid
+  postId   String @map("post_id") @db.Uuid
+  url      String
+  // 0–4; photo 0 is the list thumbnail.
+  position Int
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, position])
+  @@map("post_photos")
+}
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String
+  body      String
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+// One row per Reveal Contact tap: an audit log, also used for the per-user rate limit.
+model ContactReveal {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  postId    String   @map("post_id") @db.Uuid
+  viewerId  String   @map("viewer_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  viewer User @relation(fields: [viewerId], references: [id], onDelete: Cascade)
+
+  @@index([viewerId, createdAt])
+  @@map("contact_reveals")
+}

@@ -1,10 +1,13 @@
+import { meSchema, updateMeSchema } from '@lostfind/shared';
+import { z } from 'zod';
 import { ApiError, type ApiArea, type ApiClient } from '../types';
+import { httpAuth } from './auth';
+import { request } from './request';
 
 /**
- * The real API client. Every area is a stub until its backend phase:
- * auth / me / faculties / notifications / admin in B0–B1, posts / uploads in B2–B3.
- * Each stub method rejects with 501 NOT_IMPLEMENTED, so a screen switched to http
- * too early fails loudly instead of silently.
+ * The real API client. Areas are filled in as their server routes are built; the rest are
+ * stubs that reject with 501 NOT_IMPLEMENTED, so a screen switched to http too early fails
+ * loudly instead of silently.
  */
 function notImplemented<A extends ApiArea>(area: A): ApiClient[A] {
   return new Proxy({} as ApiClient[A], {
@@ -20,9 +23,15 @@ function notImplemented<A extends ApiArea>(area: A): ApiClient[A] {
 }
 
 export const httpClient: ApiClient = {
-  auth: notImplemented('auth'),
-  me: notImplemented('me'),
-  faculties: notImplemented('faculties'),
+  auth: httpAuth,
+  me: {
+    get: () => request('GET', '/me', { schema: meSchema }),
+    update: (input) =>
+      request('PATCH', '/me', { body: updateMeSchema.parse(input), schema: meSchema }),
+  },
+  faculties: {
+    list: () => request('GET', '/faculties', { schema: z.array(z.string()) }),
+  },
   posts: notImplemented('posts'),
   uploads: notImplemented('uploads'),
   notifications: notImplemented('notifications'),

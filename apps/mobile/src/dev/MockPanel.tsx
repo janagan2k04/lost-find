@@ -3,7 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/api';
-import { mockControls, resetDb, useMockControls, type MockAccountState } from '@/api/mock';
+import {
+  mockControls,
+  resetDb,
+  useMockControls,
+  type MockAccountState,
+  type MockSignInRefusal,
+} from '@/api/mock';
 import { AppText, Button, Card, ListRow, Select, Tabs } from '@/components';
 import { queryClient } from '@/lib/queryClient';
 import { spacing } from '@/theme';
@@ -28,6 +34,14 @@ const accountStates: { value: MockAccountState; label: string }[] = [
   { value: 'NOT_REGISTERED', label: 'Not registered' },
 ];
 
+// Select needs a string value, so "let it through" is stored as 'NONE' here.
+const signInRefusals: { value: MockSignInRefusal | 'NONE'; label: string }[] = [
+  { value: 'NONE', label: 'Sign-in succeeds' },
+  { value: 'INVALID_CREDENTIALS', label: 'Wrong email or password' },
+  { value: 'EMAIL_NOT_VERIFIED', label: 'Email not verified' },
+  { value: 'ACCOUNT_LOCKED', label: 'Account locked' },
+];
+
 export function MockControlsSection() {
   const controls = useMockControls();
 
@@ -43,6 +57,12 @@ export function MockControlsSection() {
         value={controls.accountState}
         options={accountStates}
         onChange={(accountState) => mockControls.set({ accountState })}
+      />
+      <Select
+        label="Sign-in (what Asgardeo answers)"
+        value={controls.signInRefusal ?? 'NONE'}
+        options={signInRefusals}
+        onChange={(value) => mockControls.set({ signInRefusal: value === 'NONE' ? null : value })}
       />
       <Card padding="none">
         <ListRow

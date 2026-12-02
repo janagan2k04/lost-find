@@ -1,5 +1,6 @@
 import {
   CLOSED_STATUS,
+  changePasswordSchema,
   FACULTIES,
   STATUSES_BY_TYPE,
   createPostSchema,
@@ -8,6 +9,7 @@ import {
   registrationListQuerySchema,
   resendVerificationSchema,
   setPostStatusSchema,
+  signInSchema,
   updateMeSchema,
   updatePostSchema,
   userListQuerySchema,
@@ -19,10 +21,10 @@ import {
   type PostDetail,
   type PostSummary,
 } from '@lostfind/shared';
-import { Alert } from 'react-native';
 import { ApiError, type ApiClient } from '../types';
-import { mockControls } from './controls';
+import { mockControls, type MockSignInRefusal } from './controls';
 import { db } from './db';
+import { continueMockRecovery, startMockRecovery } from './passwordRecovery';
 import { SIGNED_IN_USER_BY_ROLE, type MockPost, type MockUser } from './fixtures';
 import {
   checkNetwork,
@@ -75,6 +77,17 @@ function assertAccountUsable(): void {
   if (accountState === 'NOT_REGISTERED')
     throw new ApiError(403, 'NOT_REGISTERED', 'No Lost Find account was found for this sign-in.');
 }
+
+/** Mock Change Password treats this as a wrong current password. */
+export const MOCK_WRONG_PASSWORD = 'Wrong-pass1';
+
+/** The messages the http client shows for Asgardeo's refusals, so the mock reads the same. */
+const SIGN_IN_REFUSALS: Record<MockSignInRefusal, string> = {
+  INVALID_CREDENTIALS: 'Incorrect email or password. 4 attempts left.',
+  EMAIL_NOT_VERIFIED: 'Verify your email first: open the link we sent to your university email.',
+  ACCOUNT_LOCKED:
+    'Your account is locked after too many wrong passwords. Try again later or reset your password.',
+};
 
 /** Signed in and APPROVED: required by every call except auth.* and me.get. */
 function approvedUser(): MockUser {
@@ -258,8 +271,13 @@ export const mockClient: ApiClient = {
       // Same response whether or not the email exists.
     },
 
-    async signIn() {
+    async signIn(input) {
       await start();
+      // Any valid email and password work; the signed-in user is the one picked on the
+      // gallery switcher. The refusal control stands in for Asgardeo saying no.
+      parseOrThrow(signInSchema, input);
+      const refusal = mockControls.get().signInRefusal;
+      if (refusal) throw new ApiError(0, refusal, SIGN_IN_REFUSALS[refusal]);
       mockControls.set({ signedIn: true });
     },
 
@@ -272,13 +290,26 @@ export const mockClient: ApiClient = {
       return mockControls.get().signedIn ? 'mock-access-token' : null;
     },
 
-    async openAccountPage() {
-      // http mode opens the Asgardeo My Account page in a browser tab. The mock says so instead,
-      // so Change Password visibly does something.
-      Alert.alert(
-        'Change Password',
-        'In the real app this opens the Asgardeo My Account page, where you change your password.',
-      );
+    async startPasswordRecovery() {
+      await start();
+      return startMockRecovery();
+    },
+
+    async continuePasswordRecovery(answer) {
+      await start();
+      return continueMockRecovery(answer);
+    },
+
+    async changePassword(input) {
+      await start();
+      sessionUser();
+      const data = parseOrThrow(changePasswordSchema, input);
+      // The mock keeps no passwords; this one stands in for a wrong current password.
+      if (data.currentPassword === MOCK_WRONG_PASSWORD) {
+        throw new ApiError(400, 'VALIDATION', 'Please check the highlighted fields.', {
+          currentPassword: 'Your current password is incorrect',
+        });
+      }
     },
   },
 
@@ -570,5 +601,6 @@ export {
   useMockControls,
   type MockAccountState,
   type MockControls,
+  type MockSignInRefusal,
 } from './controls';
 export { resetDb } from './db';

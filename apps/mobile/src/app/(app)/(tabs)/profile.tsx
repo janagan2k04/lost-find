@@ -1,7 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { api } from '@/api';
 import { AppText, Avatar, Card, ListRow, LogoHeader, RoleBadge } from '@/components';
 import { useCurrentUser, usePendingCount, useSignOut } from '@/queries';
 import { colors, screenMargin, spacing } from '@/theme';
@@ -94,8 +93,7 @@ export default function ProfileTab() {
             <ListRow
               icon="lock"
               label="Change Password"
-              // Asgardeo owns passwords: this opens its My Account page.
-              onPress={() => void api.auth.openAccountPage()}
+              onPress={() => router.push('/profile/change-password')}
               divider
             />
             <ListRow

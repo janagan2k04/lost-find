@@ -28,14 +28,22 @@ export function asgardeoUrls() {
   const base = `https://api.asgardeo.io/t/${httpConfig('asgardeoOrg')}`;
   return {
     discovery: {
+      // Sign-in starts here with response_mode=direct, so Asgardeo answers with JSON
+      // instead of a login page.
       authorizationEndpoint: `${base}/oauth2/authorize`,
       tokenEndpoint: `${base}/oauth2/token`,
       revocationEndpoint: `${base}/oauth2/revoke`,
     },
-    /** Asgardeo My Account, where students change their password. */
-    myAccount: `https://myaccount.asgardeo.io/t/${httpConfig('asgardeoOrg')}`,
+    /** Asgardeo's Self Password Update API: the signed-in user changes their own password. */
+    changePassword: `${base}/api/users/v1/me/change-password`,
+    /** Runs the flows built in Asgardeo's Flow Builder, e.g. password recovery. Needs no token. */
+    flowExecution: `${base}/api/server/v1/flow/execute`,
   };
 }
 
-/** Where Asgardeo sends the browser back after sign-in; registered on the Mobile app in Asgardeo. */
+/**
+ * The redirect URI registered on the Mobile app in Asgardeo. Sign-in happens without a
+ * browser, so nothing is redirected here, but Asgardeo still checks it on every sign-in
+ * and code exchange.
+ */
 export const REDIRECT_URI = 'lostfind://oauth/callback';

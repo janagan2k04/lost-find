@@ -19,6 +19,7 @@ import {
   Header,
   InfoBox,
   Input,
+  PasswordRules,
   RadioGroup,
   Screen,
   Select,
@@ -112,7 +113,7 @@ export default function Register() {
             <Input
               label="Full Name"
               required
-              placeholder="e.g. Rajkumar Janagan"
+              placeholder="Enter your full name"
               autoComplete="name"
               autoCapitalize="words"
               value={field.value}
@@ -255,20 +256,23 @@ export default function Register() {
           control={control}
           name="password"
           render={({ field }) => (
-            <Input
-              label="Password"
-              required
-              placeholder={`At least ${LIMITS.passwordMin} characters`}
-              secure
-              autoComplete="new-password"
-              textContentType="newPassword"
-              value={field.value}
-              onChangeText={field.onChange}
-              onBlur={field.onBlur}
-              ref={field.ref}
-              maxLength={LIMITS.passwordMax}
-              error={errors.password?.message}
-            />
+            <View style={styles.password}>
+              <Input
+                label="Password"
+                required
+                placeholder="Create a password"
+                secure
+                autoComplete="new-password"
+                textContentType="newPassword"
+                value={field.value}
+                onChangeText={field.onChange}
+                onBlur={field.onBlur}
+                ref={field.ref}
+                maxLength={LIMITS.passwordMax}
+                error={errors.password?.message}
+              />
+              <PasswordRules password={field.value} />
+            </View>
           )}
         />
 
@@ -335,6 +339,7 @@ const styles = StyleSheet.create({
   form: { gap: spacing.md },
   emailRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.xs },
   flex: { flex: 1 },
+  password: { gap: spacing.xs },
   // Label line + the Field gap, less half the button/input height difference, so the 44 px
   // button is centred on the 40 px input box beside it.
   verify: {

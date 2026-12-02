@@ -10,17 +10,19 @@ const validRegistration: RegisterInput = {
   degreeProgramme: 'B.Sc. in Computer Science',
   registrationNo: '2025/CS/001',
   email: '2025cs001@stu.ucsc.cmb.ac.lk',
-  password: 'secret123',
-  confirmPassword: 'secret123',
+  password: 'Secret123',
+  confirmPassword: 'Secret123',
   termsAccepted: true,
 };
+
+const credentials = { email: '2024cs001@stu.ucsc.cmb.ac.lk', password: 'secret123' };
 
 describe('mock auth and account states', () => {
   beforeEach(() => resetMock('STUDENT'));
 
   it.each(ACCOUNT_BLOCK_CODES)('me.get throws %s for that account state', async (code) => {
     mockControls.set({ accountState: code });
-    await api.auth.signIn();
+    await api.auth.signIn(credentials);
     const error = await expectApiError(api.me.get());
     expect(error.status).toBe(403);
     expect(error.code).toBe(code);
@@ -33,7 +35,7 @@ describe('mock auth and account states', () => {
   });
 
   it('returns the user once approved', async () => {
-    await api.auth.signIn();
+    await api.auth.signIn(credentials);
     const me = await api.me.get();
     expect(me.fullName).toBe('Nimal Fernando');
     expect(me.status).toBe('APPROVED');
@@ -43,6 +45,22 @@ describe('mock auth and account states', () => {
     await api.auth.signOut();
     expect(await api.auth.getAccessToken()).toBeNull();
     expect((await expectApiError(api.me.get())).status).toBe(401);
+  });
+
+  it.each(['INVALID_CREDENTIALS', 'EMAIL_NOT_VERIFIED', 'ACCOUNT_LOCKED'] as const)(
+    'signIn fails with %s when Asgardeo would refuse it',
+    async (code) => {
+      await api.auth.signOut();
+      mockControls.set({ signInRefusal: code });
+      const error = await expectApiError(api.auth.signIn(credentials));
+      expect(error.code).toBe(code);
+      expect(await api.auth.getAccessToken()).toBeNull();
+    },
+  );
+
+  it('signIn rejects an empty password before asking Asgardeo', async () => {
+    const error = await expectApiError(api.auth.signIn({ ...credentials, password: '' }));
+    expect(error.code).toBe('VALIDATION');
   });
 
   it('resendVerification resolves for an unknown email', async () => {

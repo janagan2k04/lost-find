@@ -9,6 +9,7 @@ export { Card } from './Card';
 // Forms
 export { Field } from './Field';
 export { Input } from './Input';
+export { PasswordRules } from './PasswordRules';
 export { Select, type SelectOption } from './Select';
 export { DateField } from './DateField';
 export { RadioGroup } from './RadioGroup';

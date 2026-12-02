@@ -7,6 +7,9 @@ import { useSyncExternalStore } from 'react';
  */
 export type MockAccountState = 'APPROVED' | 'PENDING_APPROVAL' | 'REJECTED' | 'NOT_REGISTERED';
 
+/** Why Asgardeo refuses the next sign-in, or null to let it through. */
+export type MockSignInRefusal = 'INVALID_CREDENTIALS' | 'EMAIL_NOT_VERIFIED' | 'ACCOUNT_LOCKED';
+
 export type MockControls = {
   /** Which fixture user is signed in: a student, the UCSC faculty admin, or the super admin. */
   role: Role;
@@ -14,6 +17,8 @@ export type MockControls = {
   accountState: MockAccountState;
   /** Whether a mock session exists (auth.signIn / auth.signOut change it). */
   signedIn: boolean;
+  /** Makes auth.signIn fail the way Asgardeo would. */
+  signInRefusal: MockSignInRefusal | null;
   /** Every list returns no items. */
   forceEmpty: boolean;
   /** Every call fails with 500 SERVER_ERROR. */
@@ -31,6 +36,7 @@ export const defaultControls: MockControls = {
   role: 'SUPER_ADMIN',
   accountState: 'APPROVED',
   signedIn: true, // start signed in so the gallery smoke test works straight away
+  signInRefusal: null,
   forceEmpty: false,
   forceError: false,
   offline: false,

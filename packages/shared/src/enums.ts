@@ -79,7 +79,10 @@ export const ERROR_CODES = [
   'SERVER_ERROR', // 500
   'NOT_IMPLEMENTED', // 501, http client areas not built yet
   'NETWORK', // 0, no connection (client side only)
-  'CANCELLED', // 0, the user closed the Asgardeo sign-in page (client side only)
+  // Asgardeo refusing a sign-in (client side only, status 0; our API never sends these):
+  'INVALID_CREDENTIALS', // wrong email or password
+  'EMAIL_NOT_VERIFIED', // the verification link has not been clicked yet
+  'ACCOUNT_LOCKED', // too many wrong passwords, or locked by an administrator
 ] as const;
 
 export type Faculty = (typeof FACULTIES)[number];

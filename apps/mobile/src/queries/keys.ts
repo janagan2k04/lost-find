@@ -16,6 +16,8 @@ export const queryKeys = {
     detail: (id: string) => ['posts', 'detail', id] as const,
   },
   notifications: ['notifications'] as const,
+  /** The first step of a Forgot Password flow; each visit starts a fresh one. */
+  passwordRecovery: ['password-recovery'] as const,
   admin: {
     all: ['admin'] as const,
     registrations: ['admin', 'registrations'] as const,

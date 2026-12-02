@@ -3,10 +3,8 @@ import { FACULTY_OPTIONS, GENDERS } from '../enums';
 import { LIMITS } from '../limits';
 
 /**
- * Registration and verification.
- *
- * There are no login, forgot-password or change-password schemas: Asgardeo handles
- * those on its own pages.
+ * Sign-in, registration, verification and password changes. The app sends passwords to
+ * Asgardeo only; these schemas let forms check them first.
  */
 
 /** University addresses only, e.g. 2024cs086@stu.ucsc.cmb.ac.lk. */
@@ -20,10 +18,60 @@ export const universityEmailSchema = z
     }),
   );
 
-export const passwordSchema = z
-  .string()
-  .min(LIMITS.passwordMin, `At least ${LIMITS.passwordMin} characters`)
-  .max(LIMITS.passwordMax, `At most ${LIMITS.passwordMax} characters`);
+/**
+ * The password policy set in the Asgardeo console (Login & Registration → Password Validation).
+ * Asgardeo has the final say; these let forms show the same checklist and catch mistakes early.
+ * Keep them in step with the console.
+ */
+export const PASSWORD_RULES = [
+  {
+    label: `${LIMITS.passwordMin} to ${LIMITS.passwordMax} characters`,
+    error: `Use ${LIMITS.passwordMin} to ${LIMITS.passwordMax} characters`,
+    test: (p: string) => p.length >= LIMITS.passwordMin && p.length <= LIMITS.passwordMax,
+  },
+  { label: 'At least 1 number', error: 'Add at least 1 number', test: (p: string) => /\d/.test(p) },
+  {
+    label: 'At least 1 uppercase letter',
+    error: 'Add at least 1 uppercase letter',
+    test: (p: string) => /[A-Z]/.test(p),
+  },
+  {
+    label: 'At least 1 lowercase letter',
+    error: 'Add at least 1 lowercase letter',
+    test: (p: string) => /[a-z]/.test(p),
+  },
+] as const;
+
+/** A new password (Register, Forgot Password). The message names the first rule it breaks. */
+export const passwordSchema = z.string().superRefine((password, ctx) => {
+  const broken = PASSWORD_RULES.find((rule) => !rule.test(password));
+  if (broken) ctx.addIssue({ code: 'custom', message: broken.error });
+});
+
+/**
+ * The Login form. The app sends these straight to Asgardeo, never to our API. The password
+ * rules are only checked at registration: an older password must still be accepted here.
+ */
+export const signInSchema = z.object({
+  email: universityEmailSchema,
+  password: z.string().min(1, 'Enter your password'),
+});
+
+/** The Change Password form. Asgardeo checks the current password itself. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Enter your current password'),
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((v) => v.newPassword === v.confirmPassword, {
+    message: 'Passwords do not match',
+    path: ['confirmPassword'],
+  })
+  .refine((v) => v.newPassword !== v.currentPassword, {
+    message: 'Choose a password different from your current one',
+    path: ['newPassword'],
+  });
 
 /** Body of `POST /auth/register` and the Register form. */
 export const registerSchema = z
@@ -59,5 +107,7 @@ export const registerSchema = z
 /** Body of `POST /auth/resend-verification`. The response is always the same. */
 export const resendVerificationSchema = z.object({ email: universityEmailSchema });
 
+export type SignInInput = z.infer<typeof signInSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;

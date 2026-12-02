@@ -1,14 +1,11 @@
 import { Image } from 'expo-image';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
-import { ApiError } from '@/api';
-import { AppText, Button, ErrorState, LaunchScreen, Logo, Screen } from '@/components';
-import { useSession, useSignIn } from '@/queries';
+import { Button, ErrorState, LaunchScreen, Logo, Screen } from '@/components';
+import { useSession } from '@/queries';
 import { colors, screenMargin, sizes, spacing } from '@/theme';
-import { errorMessage } from '@/utils/errors';
 
 /**
  * `/` — the gate every launch passes through.
@@ -40,27 +37,10 @@ export default function Index() {
 
 /**
  * Welcome: logo over a light-blue fade, the campus photo, an amber wave, then Sign In
- * (opens the Asgardeo login page) and Register.
+ * (our Login screen) and Register.
  */
 function Welcome() {
   const insets = useSafeAreaInsets();
-  const signIn = useSignIn();
-  const [signingIn, setSigningIn] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const onSignIn = async () => {
-    setError(null);
-    setSigningIn(true);
-    try {
-      // On success the session changes and the gate above moves on by itself.
-      await signIn();
-    } catch (e) {
-      // Closing the Asgardeo page is not an error worth showing.
-      if (!(e instanceof ApiError && e.code === 'CANCELLED')) setError(errorMessage(e));
-    } finally {
-      setSigningIn(false);
-    }
-  };
 
   return (
     <View style={styles.root}>
@@ -116,8 +96,7 @@ function Welcome() {
             label="Sign In"
             size="large"
             leadingIcon="log-in"
-            onPress={onSignIn}
-            loading={signingIn}
+            onPress={() => router.push('/login')}
           />
           <Button
             label="Register"
@@ -125,13 +104,7 @@ function Welcome() {
             variant="outline"
             leadingIcon="user"
             onPress={() => router.push('/register')}
-            disabled={signingIn}
           />
-          {error && (
-            <AppText variant="body" color="danger" align="center" accessibilityLiveRegion="polite">
-              {error}
-            </AppText>
-          )}
         </View>
       </View>
     </View>

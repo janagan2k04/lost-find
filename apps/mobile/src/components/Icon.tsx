@@ -10,6 +10,7 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Circle,
   CircleCheck,
   CircleHelp,
   Eye,
@@ -93,6 +94,7 @@ const icons = {
   'circle-help': CircleHelp,
   'log-out': LogOut,
   'circle-check': CircleCheck,
+  circle: Circle, // a password rule not met yet
   image: Image,
   search: Search,
   'sliders-horizontal': SlidersHorizontal,

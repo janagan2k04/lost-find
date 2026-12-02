@@ -1,4 +1,9 @@
-import { ACCOUNT_BLOCK_CODES, type AccountBlockCode, type Me } from '@lostfind/shared';
+import {
+  ACCOUNT_BLOCK_CODES,
+  type AccountBlockCode,
+  type Me,
+  type SignInInput,
+} from '@lostfind/shared';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useCallback, useContext } from 'react';
@@ -76,16 +81,33 @@ export function useCurrentUser(): Me {
 }
 
 /**
- * Sign in (mock: the user picked on the gallery switcher; http: the Asgardeo page), then
- * refresh the session so the gate on `/` moves on to the right screen.
+ * Sign in (mock: the user picked on the gallery switcher; http: Asgardeo checks the email
+ * and password), then refresh the session so the gate on `/` moves on to the right screen.
  */
 export function useSignIn() {
   const queryClient = useQueryClient();
-  return useCallback(async () => {
-    await api.auth.signIn();
-    await queryClient.resetQueries({ queryKey: queryKeys.session });
-    await queryClient.resetQueries({ queryKey: queryKeys.me });
-  }, [queryClient]);
+  return useCallback(
+    async (input: SignInInput) => {
+      await api.auth.signIn(input);
+      await queryClient.resetQueries({ queryKey: queryKeys.session });
+      await queryClient.resetQueries({ queryKey: queryKeys.me });
+    },
+    [queryClient],
+  );
+}
+
+/**
+ * Starts a Forgot Password flow at Asgardeo. Never cached: a flow id is single-use and
+ * expires, so leaving the screen and coming back starts again.
+ */
+export function usePasswordRecoveryStart() {
+  return useQuery({
+    queryKey: queryKeys.passwordRecovery,
+    queryFn: () => api.auth.startPasswordRecovery(),
+    gcTime: 0,
+    staleTime: Infinity, // don't restart mid-flow when the app comes back to the foreground
+    retry: false,
+  });
 }
 
 /** Sign out, drop every cached response (they belong to the old user) and go to Welcome. */

@@ -8,6 +8,7 @@ node_modules/
 
 # Expo
 .expo/
+.expo-shared/
 dist/
 web-build/
 expo-env.d.ts
@@ -21,7 +22,8 @@ expo-env.d.ts
 .env.*
 !.env.example
 
-# Signing keys and credentials — keep the release keystore backed up OUTSIDE the repo (PLAN.md B5)
+# Signing keys and credentials. Keep the release keystore backed up OUTSIDE the repo:
+# losing it means the app can never be updated under the same signature.
 *.jks
 *.keystore
 *.p8
@@ -46,8 +48,9 @@ credentials.json
 # Test coverage reports
 coverage/
 
-# TypeScript
+# TypeScript and ESLint caches
 *.tsbuildinfo
+.eslintcache
 
 # Logs
 *.log
@@ -57,11 +60,13 @@ yarn-error.*
 
 # Editor and Claude Code settings (the repo is not shared, so they stay local)
 .vscode/
+.idea/
 .claude/
 
 # OS files
 .DS_Store
 Thumbs.db
+desktop.ini
 
 # Expo template README (only the one in this folder, not READMEs inside src/)
 /README.md

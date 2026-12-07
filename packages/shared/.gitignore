@@ -1,0 +1,20 @@
+# Git ignore rules for the shared package. The root .gitignore covers the whole
+# repository; this file keeps the package safe on its own.
+
+# dependencies
+node_modules/
+
+# Build output and TypeScript cache (the package is used from source, so these are local only)
+dist/
+*.tsbuildinfo
+
+# Test coverage reports
+coverage/
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

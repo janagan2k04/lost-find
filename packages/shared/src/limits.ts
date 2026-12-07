@@ -17,6 +17,6 @@ export const LIMITS = {
   photoLongestSide: 1600, // resized on the phone before upload
   profilePhotoSide: 512, // 9.14
   passwordMin: 8, // must match the password policy set in the Asgardeo console
-  passwordMax: 30, // Asgardeo's default maximum; confirm in the B0 spike
+  passwordMax: 30, // must match the password policy set in the Asgardeo console
   pageSize: 10, // items per page in every list
 } as const;

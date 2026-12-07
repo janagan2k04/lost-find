@@ -1,25 +1,17 @@
-import { registerSchema, resendVerificationSchema } from '@lostfind/shared';
-import {
-  AuthRequest,
-  Prompt,
-  ResponseType,
-  TokenTypeHint,
-  exchangeCodeAsync,
-  revokeAsync,
-} from 'expo-auth-session';
-import * as WebBrowser from 'expo-web-browser';
-import { ApiError, type AuthApi } from '../types';
-import { REDIRECT_URI, asgardeoUrls, httpConfig } from './config';
+import { registerSchema, resendVerificationSchema, signInSchema } from '@lostfind/shared';
+import { TokenTypeHint, revokeAsync } from 'expo-auth-session';
+import type { AuthApi } from '../types';
+import { signInWithPassword } from './appNativeSignIn';
+import { changePassword } from './changePassword';
+import { continuePasswordRecovery, startPasswordRecovery } from './passwordRecovery';
+import { asgardeoUrls, httpConfig } from './config';
 import { request } from './request';
 import { clearTokens, getAccessToken, saveTokens, storedRefreshToken } from './session';
 
-// Closes the sign-in browser tab when Asgardeo redirects back (needed on web, harmless elsewhere).
-WebBrowser.maybeCompleteAuthSession();
-
 /**
- * Sign-in through Asgardeo's hosted login page: authorization code + PKCE in a browser tab.
- * The app never sees the password. Registering goes through our API, which creates the
- * Asgardeo user, so the university email rule can't be skipped.
+ * Sign-in goes to Asgardeo from our own Login screen (see appNativeSignIn). Registering goes
+ * through our API, which creates the Asgardeo user, so the university email rule can't be
+ * skipped. Forgot Password and Change Password are our own screens calling Asgardeo's APIs.
  */
 export const httpAuth: AuthApi = {
   async register(input) {
@@ -33,43 +25,8 @@ export const httpAuth: AuthApi = {
     });
   },
 
-  async signIn() {
-    const { discovery } = asgardeoUrls();
-    const clientId = httpConfig('asgardeoClientId');
-    const authRequest = new AuthRequest({
-      clientId,
-      redirectUri: REDIRECT_URI,
-      responseType: ResponseType.Code,
-      scopes: ['openid', 'profile', 'email'],
-      usePKCE: true,
-      // Always show the login form, so Log Out followed by Sign In can switch accounts.
-      prompt: Prompt.Login,
-    });
-
-    const result = await authRequest.promptAsync(discovery);
-    if (result.type === 'error') {
-      throw new ApiError(
-        0,
-        'SERVER_ERROR',
-        result.error?.description ?? 'Sign-in failed. Please try again.',
-      );
-    }
-    if (result.type !== 'success') {
-      throw new ApiError(0, 'CANCELLED', 'Sign-in was cancelled.');
-    }
-
-    const tokens = await exchangeCodeAsync(
-      {
-        clientId,
-        code: result.params.code!,
-        redirectUri: REDIRECT_URI,
-        extraParams: { code_verifier: authRequest.codeVerifier! },
-      },
-      discovery,
-    ).catch(() => {
-      throw new ApiError(0, 'NETWORK', 'Could not finish signing in. Check your connection.');
-    });
-    await saveTokens(tokens);
+  async signIn(input) {
+    await saveTokens(await signInWithPassword(signInSchema.parse(input)));
   },
 
   async signOut() {
@@ -91,7 +48,9 @@ export const httpAuth: AuthApi = {
 
   getAccessToken: () => getAccessToken(),
 
-  async openAccountPage() {
-    await WebBrowser.openBrowserAsync(asgardeoUrls().myAccount);
-  },
+  changePassword,
+
+  startPasswordRecovery,
+
+  continuePasswordRecovery,
 };

@@ -5,18 +5,35 @@ import { colors, elevation, sizes, spacing, type TextVariant } from '@/theme';
 import { AppText } from './AppText';
 
 type LogoProps = {
-  /** welcome = 52 px name; block = 36 px name in the tab-screen header. */
-  size?: 'welcome' | 'block';
+  /** welcome = 52 px name; login = 40 px over the sign-in card; block = 36 px in tab headers. */
+  size?: 'welcome' | 'login' | 'block';
   /** row = mark beside the name (tab screens); stacked = mark above, centred. */
   layout?: 'row' | 'stacked';
+};
+
+const nameVariants: Record<NonNullable<LogoProps['size']>, TextVariant> = {
+  welcome: 'displayAppName',
+  login: 'displayMedium',
+  block: 'displayLarge',
+};
+const taglineVariants: Record<NonNullable<LogoProps['size']>, TextVariant> = {
+  welcome: 'taglineLarge',
+  login: 'taglineMedium',
+  block: 'tagline',
+};
+// The mark grows with the name beside it.
+const markScale: Record<NonNullable<LogoProps['size']>, number> = {
+  welcome: 1.4,
+  login: 1.1,
+  block: 1,
 };
 
 /** Magnifier mark + "Lost Find" (Find in amber) + "University of Colombo". */
 export function Logo({ size = 'block', layout = 'row' }: LogoProps) {
   const stacked = layout === 'stacked';
-  const nameVariant: TextVariant = size === 'welcome' ? 'displayAppName' : 'displayLarge';
-  const taglineVariant: TextVariant = size === 'welcome' ? 'taglineLarge' : 'tagline';
-  const mark = size === 'welcome' ? sizes.logoMark * 1.4 : sizes.logoMark;
+  const nameVariant = nameVariants[size];
+  const taglineVariant = taglineVariants[size];
+  const mark = sizes.logoMark * markScale[size];
 
   return (
     <View

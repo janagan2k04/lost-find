@@ -32,7 +32,7 @@ function useMockControlsSync() {
 /**
  * Route map:
  *   /                      Welcome, and the gate that sends a signed-in user on
- *   /register, /check-email, /account-status, /about, /terms, /privacy   no approval needed
+ *   /login, /forgot-password, /register, /check-email, /account-status, /about, /terms, /privacy   no approval needed
  *   (app)/...              approved users only: the tabs, posts, profile, settings, admin
  *   /dev/gallery           development builds only
  */

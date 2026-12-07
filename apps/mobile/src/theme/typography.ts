@@ -20,7 +20,7 @@ const t = (
 
 export const textStyles = {
   displayAppName: t(fonts.bold, 52), // app name on the welcome screen
-  displayMedium: t(fonts.bold, 40), // app name on the login sheet (Asgardeo branding)
+  displayMedium: t(fonts.bold, 40), // app name above the sign-in card
   displayLarge: t(fonts.bold, 36), // app name in the logo block on tab screens
   h1: t(fonts.bold, 24), // card and sheet headings, dialog titles
   screenTitle: t(fonts.bold, 19), // centred title in the header bar
@@ -36,7 +36,7 @@ export const textStyles = {
   helper: t(fonts.regular, 9.5), // helper text and hints
   counter: t(fonts.regular, 9), // character counters
   taglineLarge: t(fonts.regular, 18), // "University of Colombo" on the welcome screen
-  taglineMedium: t(fonts.regular, 16), // "University of Colombo" on the login sheet
+  taglineMedium: t(fonts.regular, 16), // "University of Colombo" above the sign-in card
   tagline: t(fonts.regular, 15), // "University of Colombo" in the logo block
 } as const;
 

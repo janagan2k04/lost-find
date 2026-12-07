@@ -57,7 +57,11 @@ export default function CheckEmail() {
           </>
         }
       >
-        <Button label="Go to Sign In" leadingIcon="log-in" onPress={() => router.replace('/')} />
+        <Button
+          label="Go to Sign In"
+          leadingIcon="log-in"
+          onPress={() => router.replace('/login')}
+        />
         <Button
           label={cooldown > 0 ? `Resend link in ${cooldown}s` : 'Resend link'}
           variant="outline"

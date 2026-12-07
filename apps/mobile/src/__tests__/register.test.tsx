@@ -24,8 +24,8 @@ describe('Register', () => {
     await fireEvent.changeText(screen.getByLabelText('Degree Programme'), 'Computer Science');
     await fireEvent.changeText(screen.getByLabelText('Student Registration Number'), '2024CS999');
     await fireEvent.changeText(screen.getByLabelText('University Email Address'), email);
-    await fireEvent.changeText(screen.getByLabelText('Password'), 'secret123');
-    await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'secret123');
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'Secret123');
+    await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'Secret123');
     await fireEvent.press(screen.getByRole('checkbox'));
   }
 
@@ -40,7 +40,7 @@ describe('Register', () => {
     expect(screen.getByText('Enter your degree programme')).toBeTruthy();
     expect(screen.getByText('Enter your registration number')).toBeTruthy();
     expect(screen.getByText('Enter a valid email address')).toBeTruthy();
-    expect(screen.getByText('At least 8 characters')).toBeTruthy();
+    expect(screen.getByText('Use 8 to 30 characters')).toBeTruthy();
     expect(screen.getByText('Accept the Terms and Conditions to continue')).toBeTruthy();
   });
 
@@ -59,6 +59,18 @@ describe('Register', () => {
     await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'different1');
     await fireEvent.press(screen.getByText('Register'));
     expect(await screen.findByText('Passwords do not match')).toBeTruthy();
+  });
+
+  it("follows Asgardeo's password policy", async () => {
+    await renderWithProviders(<Register />);
+    await fillValidForm();
+    // Long enough, but no uppercase letter or number.
+    await fireEvent.changeText(screen.getByLabelText('Password'), 'lowercaseonly');
+    await fireEvent.changeText(screen.getByLabelText('Confirm Password'), 'lowercaseonly');
+    expect(screen.getByLabelText('8 to 30 characters: met')).toBeTruthy();
+    expect(screen.getByLabelText('At least 1 number: not met')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Register'));
+    expect(await screen.findByText('Add at least 1 number')).toBeTruthy();
   });
 
   it('asks for the faculty name when Other is picked', async () => {

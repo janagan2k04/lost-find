@@ -1,5 +1,6 @@
 import type {
   AdminUser,
+  ChangePasswordInput,
   CreatePostInput,
   ErrorCode,
   Me,
@@ -13,6 +14,7 @@ import type {
   RegisterInput,
   RegistrationListQuery,
   RevealContactResponse,
+  SignInInput,
   UpdateMeInput,
   UpdatePostInput,
   UserListQuery,
@@ -42,22 +44,69 @@ export class ApiError extends Error {
 }
 
 /**
- * Sign-in goes through Asgardeo. In mock mode signIn() just picks the
- * fixture user from the dev controls; in http mode it opens the Asgardeo login page.
+ * Sign-in goes to Asgardeo from our own Login screen. In mock mode signIn() signs in the
+ * fixture user from the dev controls; in http mode it sends the credentials to Asgardeo.
  */
 export interface AuthApi {
   /** Our API creates the account; Asgardeo sends the verification email. */
   register(input: RegisterInput): Promise<void>;
   /** Always resolves, so it can't be used to find out which emails are registered. */
   resendVerification(email: string): Promise<void>;
-  /** Throws ApiError(0, 'CANCELLED') if the user closes the Asgardeo page. */
-  signIn(): Promise<void>;
+  /**
+   * Throws ApiError(0, …) with INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED or ACCOUNT_LOCKED when
+   * Asgardeo refuses the sign-in. The password is sent to Asgardeo only, never to our API.
+   */
+  signIn(input: SignInInput): Promise<void>;
   signOut(): Promise<void>;
   /** Used by the http client for the Authorization header; null when signed out. */
   getAccessToken(): Promise<string | null>;
-  /** Change Password → Asgardeo My Account page (mock: does nothing). */
-  openAccountPage(): Promise<void>;
+  /**
+   * Changes the signed-in user's password at Asgardeo. A wrong current password or a password
+   * the policy refuses comes back as 400 VALIDATION with a field error.
+   */
+  changePassword(input: ChangePasswordInput): Promise<void>;
+  /** Starts Forgot Password; Asgardeo decides the steps (email, emailed code, new password). */
+  startPasswordRecovery(): Promise<RecoveryStep>;
+  /** Sends one step's answers and returns the next step, or the same step with an error. */
+  continuePasswordRecovery(answer: RecoveryAnswer): Promise<RecoveryStep>;
 }
+
+/** One field Asgardeo asks for during password recovery. */
+export type RecoveryField = {
+  /** The key Asgardeo expects the value under. */
+  id: string;
+  label: string;
+  kind: 'email' | 'code' | 'password' | 'text';
+  required: boolean;
+};
+
+/**
+ * A step of Asgardeo's password recovery flow, simplified from its screen description so the
+ * app can show it with our own components.
+ */
+export type RecoveryStep =
+  | {
+      status: 'step';
+      flowId: string;
+      title: string | null;
+      /** Explanations to show above the fields, in order. */
+      messages: string[];
+      fields: RecoveryField[];
+      /**
+       * Buttons; the first is the main one. Empty on the final "check your email" step.
+       * A resend button sends the step without answers, which asks Asgardeo to email again.
+       */
+      actions: { id: string; label: string; resend: boolean }[];
+      /** Why the last answer was refused, e.g. a wrong code. */
+      error: string | null;
+    }
+  | { status: 'complete' };
+
+export type RecoveryAnswer = {
+  flowId: string;
+  actionId: string;
+  inputs: Record<string, string>;
+};
 
 export interface MeApi {
   /** Throws ApiError(403, an ACCOUNT_BLOCK_CODES code) unless the account is APPROVED. */

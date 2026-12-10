@@ -1,40 +1,56 @@
+import { updateMeSchema, type UpdateMeInput } from '@lostfind/shared';
 import { Router } from 'express';
 import type { ScimClient } from '../asgardeo/scim';
 import type { PrismaClient } from '../db';
-import { accountBlock, currentUser } from '../middleware/auth';
-import { toMe, type UserWithFaculty } from '../users';
+import { HttpError } from '../errors';
+import { accountBlock, currentUser, requireApproved } from '../middleware/auth';
+import { validate } from '../middleware/validate';
+import { syncEmailVerified, toMe } from '../users';
 
 /**
- * Asgardeo doesn't tell us when a student clicks the verification link, so a PENDING_EMAIL
- * user is checked against Asgardeo here and moved on to PENDING_APPROVAL once verified.
+ * Photos are uploaded straight from the phone to Vercel Blob, so a profile photo must be one
+ * of our Blob URLs: anything else could point the app at someone else's server.
  */
-async function syncEmailVerified(
-  prisma: PrismaClient,
-  scim: ScimClient,
-  user: UserWithFaculty,
-): Promise<UserWithFaculty> {
-  if (user.status !== 'PENDING_EMAIL' || !user.asgardeoUserId) return user;
-  const remote = await scim.getUser(user.asgardeoUserId);
-  if (!remote?.emailVerified) return user;
-  return prisma.user.update({
-    where: { id: user.id },
-    data: { status: 'PENDING_APPROVAL', emailVerifiedAt: new Date() },
-    include: { faculty: true },
-  });
-}
+const isBlobUrl = (url: string) => {
+  try {
+    const { protocol, hostname } = new URL(url);
+    return protocol === 'https:' && hostname.endsWith('.public.blob.vercel-storage.com');
+  } catch {
+    return false;
+  }
+};
 
 /**
  * `GET /me` — the signed-in user's profile. Allowed before approval so the app can tell
  * "waiting for approval" and "rejected" apart: those come back as 403 with that code.
- * Mounted behind authenticate + loadUser, but not requireApproved.
+ * `PATCH /me` — the approved user edits the few fields they own. Faculty, degree programme,
+ * registration number and email were checked by an admin, so they can't be changed here.
+ * Mounted behind authenticate + loadUser.
  */
 export function meRouter(prisma: PrismaClient, scim: ScimClient): Router {
   const router = Router();
+
   router.get('/me', async (_req, res) => {
     const user = await syncEmailVerified(prisma, scim, currentUser(res));
     const block = accountBlock(user);
     if (block) throw block;
     res.json(toMe(user));
   });
+
+  router.patch('/me', requireApproved, validate(updateMeSchema), async (req, res) => {
+    const data = req.body as UpdateMeInput;
+    if (data.photoUrl && !isBlobUrl(data.photoUrl)) {
+      throw new HttpError(400, 'VALIDATION', 'Please check the highlighted fields.', {
+        photoUrl: 'Upload the photo through the app',
+      });
+    }
+    const user = await prisma.user.update({
+      where: { id: currentUser(res).id },
+      data,
+      include: { faculty: true },
+    });
+    res.json(toMe(user));
+  });
+
   return router;
 }

@@ -1,7 +1,7 @@
 import type { RequestHandler, Response } from 'express';
 import type { TokenClaims, VerifyToken } from '../auth/tokens';
 import type { PrismaClient } from '../db';
-import { HttpError, unauthenticated } from '../errors';
+import { HttpError, forbidden, unauthenticated } from '../errors';
 import type { UserWithFaculty } from '../users';
 
 declare global {
@@ -78,6 +78,16 @@ export function accountBlock(user: UserWithFaculty): HttpError | null {
 /** Every route except /auth/* and GET /me needs an approved account. */
 export const requireApproved: RequestHandler = (_req, res, next) => {
   next(accountBlock(currentUser(res)) ?? undefined);
+};
+
+/** Faculty admins and the super admin. Mounted after requireApproved. */
+export const requireAdmin: RequestHandler = (_req, res, next) => {
+  next(currentUser(res).role === 'STUDENT' ? forbidden('Admins only.') : undefined);
+};
+
+/** The super admin only. Mounted after requireApproved. */
+export const requireSuperAdmin: RequestHandler = (_req, res, next) => {
+  next(currentUser(res).role !== 'SUPER_ADMIN' ? forbidden('Super admin only.') : undefined);
 };
 
 /** The signed-in user, set by loadUser. */

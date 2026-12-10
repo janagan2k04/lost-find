@@ -1,4 +1,14 @@
-import { meSchema, updateMeSchema } from '@lostfind/shared';
+import {
+  adminUserSchema,
+  markNotificationsReadSchema,
+  meSchema,
+  notificationSchema,
+  page,
+  pendingRegistrationPageSchema,
+  registrationListQuerySchema,
+  updateMeSchema,
+  userListQuerySchema,
+} from '@lostfind/shared';
 import { z } from 'zod';
 import { ApiError, type ApiArea, type ApiClient } from '../types';
 import { httpAuth } from './auth';
@@ -34,6 +44,26 @@ export const httpClient: ApiClient = {
   },
   posts: notImplemented('posts'),
   uploads: notImplemented('uploads'),
-  notifications: notImplemented('notifications'),
-  admin: notImplemented('admin'),
+  notifications: {
+    list: (cursor) =>
+      request('GET', '/notifications', { query: { cursor }, schema: page(notificationSchema) }),
+    markRead: (ids) =>
+      request('POST', '/notifications/read', { body: markNotificationsReadSchema.parse({ ids }) }),
+  },
+  admin: {
+    listRegistrations: (query) =>
+      request('GET', '/admin/registrations', {
+        query: registrationListQuerySchema.parse(query),
+        schema: pendingRegistrationPageSchema,
+      }),
+    approve: (id) => request('POST', `/admin/registrations/${encodeURIComponent(id)}/approve`),
+    reject: (id) => request('POST', `/admin/registrations/${encodeURIComponent(id)}/reject`),
+    listUsers: (query) =>
+      request('GET', '/admin/users', {
+        query: userListQuerySchema.parse(query),
+        schema: page(adminUserSchema),
+      }),
+    promote: (id) => request('POST', `/admin/users/${encodeURIComponent(id)}/promote`),
+    revoke: (id) => request('POST', `/admin/users/${encodeURIComponent(id)}/revoke`),
+  },
 };

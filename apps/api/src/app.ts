@@ -5,6 +5,7 @@ import type { VerifyToken } from './auth/tokens';
 import type { PrismaClient } from './db';
 import { authenticate, loadUser } from './middleware/auth';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { authRouter } from './routes/auth';
 import { healthRouter } from './routes/health';
 import { meRouter } from './routes/me';
 
@@ -29,6 +30,7 @@ export function createApp({ prisma, verifyToken, scim }: AppDeps): Express {
 
   // Public.
   v1.use(healthRouter(prisma));
+  v1.use(authRouter(prisma, scim));
 
   // Signed in (any account state).
   const signedIn = [authenticate(verifyToken), loadUser(prisma)];

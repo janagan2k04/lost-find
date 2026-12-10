@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { ScimError, type ScimClient, type ScimUser } from '../src/asgardeo/scim';
+import {
+  ScimError,
+  type CreateScimUserInput,
+  type ScimClient,
+  type ScimUser,
+} from '../src/asgardeo/scim';
 
 /**
  * In-memory stand-in for Asgardeo's SCIM2 API, so tests never call the real Asgardeo.
@@ -21,7 +26,12 @@ export class FakeScim implements ScimClient {
     if (user) user.emailVerified = true;
   }
 
-  async createUser({ email }: { email: string }): Promise<ScimUser> {
+  /** Every createUser call, so tests can check what would have been sent to Asgardeo. */
+  created: CreateScimUserInput[] = [];
+
+  async createUser(input: CreateScimUserInput): Promise<ScimUser> {
+    this.created.push(input);
+    const { email } = input;
     if ([...this.users.values()].some((u) => u.email === email)) {
       throw new ScimError(409, 'User already exists.');
     }

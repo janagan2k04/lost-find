@@ -4,6 +4,7 @@ import { createApp } from '../src/app';
 import { createTokenVerifier } from '../src/auth/tokens';
 import { createPrisma } from '../src/db';
 import type { Prisma } from '../src/generated/prisma/client';
+import { FakeMailer } from './fakeMailer';
 import { FakeScim } from './fakeScim';
 import { testDatabaseUrl } from './testDatabase';
 
@@ -43,10 +44,15 @@ export async function signToken(
 
 // ---------- app and data ----------
 
-/** The app wired to the test database, test tokens and a fresh fake Asgardeo. */
+/** The app wired to the test database, test tokens, a fresh fake Asgardeo and a fake mailer. */
 export function makeApp() {
   const scim = new FakeScim();
-  return { app: createApp({ prisma: testPrisma, verifyToken: testVerifier, scim }), scim };
+  const mailer = new FakeMailer();
+  return {
+    app: createApp({ prisma: testPrisma, verifyToken: testVerifier, scim, mailer }),
+    scim,
+    mailer,
+  };
 }
 
 /** Empties every table and puts the faculties back. Call in beforeEach. */

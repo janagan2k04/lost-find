@@ -180,3 +180,39 @@ describe('getAccessToken', () => {
     expect(mockStore.get('lostfind.auth.refreshToken')).toBe('refresh-1');
   });
 });
+
+describe('admin and notification calls', () => {
+  // Imported here so the module mocks above apply to it.
+  const { httpClient } = jest.requireActual<typeof import('./index')>('./index');
+
+  it('sends the registration filters as repeated query keys', async () => {
+    await signInWith('access-1');
+    fetchMock.mockResolvedValue(json(200, { items: [], nextCursor: null, total: 0 }));
+
+    const result = await httpClient.admin.listRegistrations({
+      faculty: ['UCSC', 'Other'],
+      from: '2026-11-01',
+    });
+
+    expect(result.total).toBe(0);
+    expect(fetchMock.mock.calls[0]![0]).toBe(
+      'https://api.test/api/v1/admin/registrations?faculty=UCSC&faculty=Other&from=2026-11-01',
+    );
+  });
+
+  it('approves with an empty 204 response', async () => {
+    await signInWith('access-1');
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await expect(httpClient.admin.approve('u-1')).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe('https://api.test/api/v1/admin/registrations/u-1/approve');
+    expect(init.method).toBe('POST');
+  });
+
+  it('marks notifications read with their ids', async () => {
+    await signInWith('access-1');
+    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+    await httpClient.notifications.markRead(['n-1', 'n-2']);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ ids: ['n-1', 'n-2'] });
+  });
+});

@@ -3,6 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app';
 import type { PrismaClient } from '../src/db';
+import { FakeMailer } from './fakeMailer';
 import { FakeScim } from './fakeScim';
 import { createUser, makeApp, resetDb, testPrisma, testVerifier } from './helpers';
 
@@ -74,18 +75,21 @@ describe('POST /auth/register', () => {
 
   it('400 VALIDATION with field messages for a bad form, and calls nothing', async () => {
     const { app, scim } = makeApp();
-    const res = await register(app, {
-      ...valid,
-      email: 'amaya@gmail.com',
-      confirmPassword: 'Different1',
-      termsAccepted: false,
-    });
+    const res = await register(app, { ...valid, email: 'amaya@gmail.com', termsAccepted: false });
     expect(res.status).toBe(400);
     const body = apiErrorSchema.parse(res.body);
     expect(body.code).toBe('VALIDATION');
     expect(Object.keys(body.fieldErrors ?? {})).toEqual(
-      expect.arrayContaining(['email', 'confirmPassword', 'termsAccepted']),
+      expect.arrayContaining(['email', 'termsAccepted']),
     );
+    expect(scim.created).toHaveLength(0);
+  });
+
+  it('400 when the passwords do not match', async () => {
+    const { app, scim } = makeApp();
+    const res = await register(app, { ...valid, confirmPassword: 'Different1' });
+    expect(res.status).toBe(400);
+    expect(res.body.fieldErrors).toEqual({ confirmPassword: 'Passwords do not match' });
     expect(scim.created).toHaveLength(0);
   });
 
@@ -162,7 +166,12 @@ describe('POST /auth/register', () => {
         });
       },
     }) as PrismaClient;
-    const app = createApp({ prisma: failingPrisma, verifyToken: testVerifier, scim });
+    const app = createApp({
+      prisma: failingPrisma,
+      verifyToken: testVerifier,
+      scim,
+      mailer: new FakeMailer(),
+    });
 
     const res = await register(app, valid);
     expect(res.status).toBe(500);

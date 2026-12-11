@@ -23,6 +23,24 @@ function client(fetch: typeof globalThis.fetch) {
 }
 
 describe('Asgardeo SCIM2 client', () => {
+  it('asks Asgardeo to resend the verification code for the email-verification scenario', async () => {
+    const { fn, calls } = fakeFetch([tokenResponse, { status: 202 }]);
+    await client(fn).resendVerification('2024cs086@stu.ucsc.cmb.ac.lk');
+
+    const [token, resend] = calls;
+    expect(String(token!.init.body)).toContain('internal_user_code_mgt_create');
+    expect(resend!.url).toBe(`${BASE}/api/identity/user/v1.0/resend-code`);
+    expect(JSON.parse(String(resend!.init.body))).toEqual({
+      user: { username: '2024cs086@stu.ucsc.cmb.ac.lk', realm: 'DEFAULT' },
+      properties: [{ key: 'RecoveryScenario', value: 'EMAIL_VERIFICATION' }],
+    });
+  });
+
+  it('turns a refused resend into a ScimError', async () => {
+    const { fn } = fakeFetch([tokenResponse, { status: 403, body: { message: 'Forbidden' } }]);
+    await expect(client(fn).resendVerification('a@cmb.ac.lk')).rejects.toBeInstanceOf(ScimError);
+  });
+
   it('creates a user with email verification on, using an M2M token', async () => {
     const { fn, calls } = fakeFetch([
       tokenResponse,

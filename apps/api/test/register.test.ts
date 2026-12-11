@@ -179,3 +179,74 @@ describe('POST /auth/register', () => {
     expect(scim.users.size).toBe(0);
   });
 });
+
+describe('POST /auth/resend-verification', () => {
+  const resend = (app: ReturnType<typeof makeApp>['app'], email: string) =>
+    request(app).post('/api/v1/auth/resend-verification').send({ email });
+
+  it('asks Asgardeo to resend for an address still waiting for verification', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add(valid.email, false);
+    await createUser({ email: valid.email, status: 'PENDING_EMAIL', asgardeoUserId: remote.id });
+
+    const res = await resend(app, ` ${valid.email.toUpperCase()} `);
+    expect(res.status).toBe(202);
+    expect(scim.resent).toEqual([valid.email]);
+  });
+
+  it('gives the same answer, and sends nothing, for unknown and finished accounts', async () => {
+    const { app, scim } = makeApp();
+    await createUser({ email: '2024cs401@stu.ucsc.cmb.ac.lk', status: 'APPROVED' });
+    await createUser({ email: '2024cs402@stu.ucsc.cmb.ac.lk', status: 'PENDING_APPROVAL' });
+
+    for (const email of [
+      '2024cs400@stu.ucsc.cmb.ac.lk',
+      '2024cs401@stu.ucsc.cmb.ac.lk',
+      '2024cs402@stu.ucsc.cmb.ac.lk',
+    ]) {
+      const res = await resend(app, email);
+      expect(res.status).toBe(202);
+      expect(res.text).toBe('');
+    }
+    expect(scim.resent).toEqual([]);
+  });
+
+  it('moves a student who has verified meanwhile on, instead of emailing again', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add(valid.email, true);
+    const user = await createUser({
+      email: valid.email,
+      status: 'PENDING_EMAIL',
+      asgardeoUserId: remote.id,
+    });
+
+    expect((await resend(app, valid.email)).status).toBe(202);
+    expect(scim.resent).toEqual([]);
+    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).status).toBe(
+      'PENDING_APPROVAL',
+    );
+  });
+
+  it('sends at most once a minute per address', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add(valid.email, false);
+    await createUser({ email: valid.email, status: 'PENDING_EMAIL', asgardeoUserId: remote.id });
+
+    await resend(app, valid.email);
+    expect((await resend(app, valid.email)).status).toBe(202);
+    expect(scim.resent).toHaveLength(1);
+  });
+
+  it('still answers 202 when Asgardeo fails', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add(valid.email, false);
+    await createUser({ email: valid.email, status: 'PENDING_EMAIL', asgardeoUserId: remote.id });
+    scim.resendVerification = () => Promise.reject(new Error('Asgardeo down'));
+    expect((await resend(app, valid.email)).status).toBe(202);
+  });
+
+  it('400 for an address that is not a university email', async () => {
+    const { app } = makeApp();
+    expect((await resend(app, 'someone@gmail.com')).status).toBe(400);
+  });
+});

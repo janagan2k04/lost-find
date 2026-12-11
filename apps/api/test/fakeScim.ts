@@ -46,6 +46,13 @@ export class FakeScim implements ScimClient {
     return [...this.users.values()].find((u) => u.email === email) ?? null;
   }
 
+  /** Emails Asgardeo would have sent a new verification link to. */
+  resent: string[] = [];
+
+  async resendVerification(email: string): Promise<void> {
+    this.resent.push(email);
+  }
+
   async deleteUser(id: string): Promise<void> {
     this.users.delete(id);
   }

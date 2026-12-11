@@ -25,6 +25,8 @@ export interface ScimClient {
   findUserByEmail(email: string): Promise<ScimUser | null>;
   /** Succeeds if the user is already gone. */
   deleteUser(id: string): Promise<void>;
+  /** Asks Asgardeo to email a fresh verification link to a user who hasn't verified yet. */
+  resendVerification(email: string): Promise<void>;
 }
 
 /** Asgardeo answered with an error. `status` is the HTTP status (409 = user already exists). */
@@ -41,12 +43,14 @@ export class ScimError extends Error {
 const WSO2_SCHEMA = 'urn:scim:wso2:schema';
 const USER_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:User';
 
-// Only what the API needs: create, read, list (search by email) and delete users.
+// Only what the API needs: create, read, list (search by email) and delete users, and
+// create a new verification code (resend the verification email).
 const SCOPES = [
   'internal_user_mgt_create',
   'internal_user_mgt_view',
   'internal_user_mgt_list',
   'internal_user_mgt_delete',
+  'internal_user_code_mgt_create',
 ].join(' ');
 
 /** The parts of a SCIM2 user resource we read. */
@@ -163,6 +167,27 @@ export function asgardeoScimClient(options: {
     async deleteUser(id) {
       const res = await scim(`/Users/${encodeURIComponent(id)}`, { method: 'DELETE' });
       if (!res.ok && res.status !== 404) throw await failure(res, 'delete user');
+    },
+
+    async resendVerification(email) {
+      // Not SCIM: Asgardeo's code API, which issues a new code and emails the link again.
+      // EMAIL_VERIFICATION is the scenario of users created with verifyEmail on.
+      const res = await doFetch(`${options.baseUrl}/api/identity/user/v1.0/resend-code`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${await accessToken()}`,
+        },
+        body: JSON.stringify({
+          user: { username: email, realm: 'DEFAULT' },
+          properties: [{ key: 'RecoveryScenario', value: 'EMAIL_VERIFICATION' }],
+        }),
+      });
+      if (!res.ok) {
+        const detail = await res.text().catch(() => '');
+        throw new ScimError(res.status, `Asgardeo resend code failed (${res.status}): ${detail}`);
+      }
     },
   };
 }

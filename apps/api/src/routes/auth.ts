@@ -1,9 +1,18 @@
-import { registerSchema, type RegisterInput } from '@lostfind/shared';
+import {
+  registerSchema,
+  resendVerificationSchema,
+  type RegisterInput,
+  type ResendVerificationInput,
+} from '@lostfind/shared';
 import { Router } from 'express';
 import { ScimError, type ScimClient } from '../asgardeo/scim';
 import type { PrismaClient } from '../db';
 import { HttpError } from '../errors';
 import { validate } from '../middleware/validate';
+import { syncEmailVerified } from '../users';
+
+/** Matches the app's "Resend link" cooldown. */
+const RESEND_COOLDOWN_MS = 60_000;
 
 const emailTaken = () =>
   new HttpError(409, 'CONFLICT', 'This email is already registered.', {
@@ -100,6 +109,40 @@ export function authRouter(prisma: PrismaClient, scim: ScimClient): Router {
 
     // Nothing to return: the app moves on to "Check your email".
     res.status(201).end();
+  });
+
+  // When each address last asked for a resend, so one address can't be used to flood an
+  // inbox. Kept per server instance, which is enough to stop repeated taps and simple scripts.
+  const lastResend = new Map<string, number>();
+
+  /**
+   * Resend verification. The answer is always the same 202, whether or not the address is
+   * registered or still waiting, so it can't be used to find out who has an account.
+   */
+  router.post('/auth/resend-verification', validate(resendVerificationSchema), async (req, res) => {
+    const { email } = req.body as ResendVerificationInput;
+    const now = Date.now();
+    const tooSoon = now - (lastResend.get(email) ?? 0) < RESEND_COOLDOWN_MS;
+
+    if (!tooSoon) {
+      lastResend.set(email, now);
+      try {
+        const user = await prisma.user.findUnique({
+          where: { email },
+          include: { faculty: true },
+        });
+        if (user?.status === 'PENDING_EMAIL') {
+          // Someone who verified meanwhile is moved on instead of being emailed again.
+          const current = await syncEmailVerified(prisma, scim, user);
+          if (current.status === 'PENDING_EMAIL') await scim.resendVerification(email);
+        }
+      } catch (e) {
+        // Logged for us; the caller still gets the usual answer.
+        console.error(e);
+      }
+    }
+
+    res.status(202).end();
   });
 
   return router;

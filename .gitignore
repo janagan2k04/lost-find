@@ -87,3 +87,5 @@ desktop.ini
 # Proposal, diagrams and screen designs (root only)
 /docs/
 /UIs/
+.vercel
+.env*

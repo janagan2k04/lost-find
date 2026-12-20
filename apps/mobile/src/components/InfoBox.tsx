@@ -9,8 +9,7 @@ type InfoBoxProps = {
 };
 
 /**
- * Light-blue note with an info icon: the email hint on Register, the
- * "contact your faculty admin" note on Edit Profile.
+ * Light-blue note with an info icon, e.g. why a closed post can't be reopened.
  */
 export function InfoBox({ children }: InfoBoxProps) {
   return (

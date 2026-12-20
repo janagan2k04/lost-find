@@ -1,8 +1,7 @@
 // Database schema for the Lost Find API (Neon PostgreSQL).
 //
-// Passwords, email-verification tokens and refresh tokens are NOT stored here:
-// Asgardeo holds them. Roles, approval status and faculty scoping live here and
-// are checked by the API on every request.
+// Sign-in codes and refresh tokens are NOT stored here: Asgardeo holds them. Roles live
+// here and are checked by the API on every request.
 //
 // Rules Prisma can't express (status per post type, photo positions, lost posts
 // have no faculty) are CHECK constraints added by hand in the first migration.
@@ -18,15 +17,7 @@ datasource db {
 
 enum Role {
   STUDENT
-  FACULTY_ADMIN
-  SUPER_ADMIN
-}
-
-enum AccountStatus {
-  PENDING_EMAIL // created in Asgardeo, verification link not clicked yet
-  PENDING_APPROVAL // email verified, waiting for an admin
-  APPROVED
-  REJECTED // the Asgardeo user is deleted, so the student may register again
+  ADMIN
 }
 
 enum Gender {
@@ -48,18 +39,14 @@ enum PostStatus {
 }
 
 enum NotificationType {
-  ACCOUNT_APPROVED
-  ACCOUNT_REJECTED
-  ROLE_PROMOTED
-  ROLE_REVOKED
   GENERAL
 }
 
 model Faculty {
   id          Int     @id @default(autoincrement())
   name        String  @unique
-  // Address domain used by this faculty, e.g. "stu.ucsc.cmb.ac.lk". Null until known;
-  // until then any ".cmb.ac.lk" address is accepted.
+  // Address domain used by this faculty, e.g. "ucsc.cmb.ac.lk", matched as a suffix to fill in
+  // a new user's faculty. Null until known.
   emailDomain String? @map("email_domain")
 
   users User[]
@@ -69,37 +56,32 @@ model Faculty {
 }
 
 model User {
-  id              String        @id @default(uuid(7)) @db.Uuid
-  fullName        String        @map("full_name")
-  gender          Gender
-  // Null when the student picked "Other"; facultyOther then holds what they typed.
-  facultyId       Int?          @map("faculty_id")
-  facultyOther    String?       @map("faculty_other")
-  degreeProgramme String        @map("degree_programme")
-  registrationNo  String        @map("registration_no")
-  email           String        @unique
-  // The Asgardeo user id, which is the `sub` of every access token. Cleared when a
-  // registration is rejected (the Asgardeo user is deleted then).
-  asgardeoUserId  String?       @unique @map("asgardeo_user_id")
-  photoUrl        String?       @map("photo_url")
-  role            Role          @default(STUDENT)
-  status          AccountStatus @default(PENDING_EMAIL)
-  // When the API first saw the email verified; shown as "requested" on Pending Registrations.
-  emailVerifiedAt DateTime?     @map("email_verified_at") @db.Timestamptz(3)
-  approvedById    String?       @map("approved_by") @db.Uuid
-  approvedAt      DateTime?     @map("approved_at") @db.Timestamptz(3)
-  pushEnabled     Boolean       @default(true) @map("push_enabled")
-  createdAt       DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt       DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+  id              String   @id @default(uuid(7)) @db.Uuid
+  // Starts as the part of the address before the @; the user can change it.
+  fullName        String   @map("full_name")
+  // Gender, faculty, degree programme and registration number are optional profile details.
+  gender          Gender?
+  // Null when not known, or when the user picked "Other" and typed it in facultyOther.
+  facultyId       Int?     @map("faculty_id")
+  facultyOther    String?  @map("faculty_other")
+  degreeProgramme String?  @map("degree_programme")
+  registrationNo  String?  @map("registration_no")
+  email           String   @unique
+  // The Asgardeo user id, which is the `sub` of every access token. Null only for the seeded
+  // admin until their first sign-in.
+  asgardeoUserId  String?  @unique @map("asgardeo_user_id")
+  photoUrl        String?  @map("photo_url")
+  role            Role     @default(STUDENT)
+  pushEnabled     Boolean  @default(true) @map("push_enabled")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   faculty       Faculty?        @relation(fields: [facultyId], references: [id])
-  approvedBy    User?           @relation("ApprovedBy", fields: [approvedById], references: [id], onDelete: SetNull)
-  approved      User[]          @relation("ApprovedBy")
   posts         Post[]
   notifications Notification[]
   reveals       ContactReveal[]
 
-  @@index([status, facultyId])
+  @@index([facultyId])
   @@map("users")
 }
 

@@ -3,13 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { api, ApiError } from '@/api';
-import {
-  mockControls,
-  resetDb,
-  useMockControls,
-  type MockAccountState,
-  type MockSignInRefusal,
-} from '@/api/mock';
+import { mockControls, resetDb, useMockControls, type MockSignInRefusal } from '@/api/mock';
 import { AppText, Button, Card, ListRow, Select, Tabs } from '@/components';
 import { queryClient } from '@/lib/queryClient';
 import { spacing } from '@/theme';
@@ -23,22 +17,13 @@ import { GallerySection } from './GallerySection';
 
 const roleLabels: Record<Role, string> = {
   STUDENT: 'Student',
-  FACULTY_ADMIN: 'Faculty Admin',
-  SUPER_ADMIN: 'Super Admin',
+  ADMIN: 'Admin',
 };
-
-const accountStates: { value: MockAccountState; label: string }[] = [
-  { value: 'APPROVED', label: 'Approved' },
-  { value: 'PENDING_APPROVAL', label: 'Waiting for approval' },
-  { value: 'REJECTED', label: 'Rejected' },
-  { value: 'NOT_REGISTERED', label: 'Not registered' },
-];
 
 // Select needs a string value, so "let it through" is stored as 'NONE' here.
 const signInRefusals: { value: MockSignInRefusal | 'NONE'; label: string }[] = [
   { value: 'NONE', label: 'Sign-in succeeds' },
-  { value: 'INVALID_CREDENTIALS', label: 'Wrong email or password' },
-  { value: 'EMAIL_NOT_VERIFIED', label: 'Email not verified' },
+  { value: 'INVALID_CODE', label: 'Wrong code' },
   { value: 'ACCOUNT_LOCKED', label: 'Account locked' },
 ];
 
@@ -51,12 +36,6 @@ export function MockControlsSection() {
         items={ROLES.map((r) => ({ key: r, label: roleLabels[r] }))}
         value={controls.role}
         onChange={(role) => mockControls.set({ role })}
-      />
-      <Select
-        label="Account state (what GET /me returns)"
-        value={controls.accountState}
-        options={accountStates}
-        onChange={(accountState) => mockControls.set({ accountState })}
       />
       <Select
         label="Sign-in (what Asgardeo answers)"
@@ -149,7 +128,7 @@ export function MockSmokeTestSection() {
               ? 'Loading…'
               : me.isError
                 ? describe(me.error)
-                : `${me.data.fullName} · ${me.data.role} · ${me.data.status}`}
+                : `${me.data.fullName} · ${me.data.role}`}
           </AppText>
           <AppText variant="field">GET /posts?type=FOUND</AppText>
           <AppText variant="body" color={posts.isError ? 'danger' : 'secondary'}>

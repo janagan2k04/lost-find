@@ -46,8 +46,6 @@ export type {
   NotificationsApi,
   Page,
   PostsApi,
-  RecoveryAnswer,
-  RecoveryField,
-  RecoveryStep,
+  SignInChallenge,
   UploadsApi,
 } from './types';

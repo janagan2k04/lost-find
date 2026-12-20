@@ -1,30 +1,24 @@
 import {
   CLOSED_STATUS,
-  changePasswordSchema,
   FACULTIES,
   STATUSES_BY_TYPE,
   createPostSchema,
   postListQuerySchema,
-  registerSchema,
-  registrationListQuerySchema,
-  resendVerificationSchema,
   setPostStatusSchema,
-  signInSchema,
+  signInCodeSchema,
+  startSignInSchema,
   updateMeSchema,
   updatePostSchema,
   userListQuerySchema,
   type AdminUser,
   type Me,
   type Notification,
-  type NotificationType,
-  type PendingRegistration,
   type PostDetail,
   type PostSummary,
 } from '@lostfind/shared';
 import { ApiError, type ApiClient } from '../types';
 import { mockControls, type MockSignInRefusal } from './controls';
 import { db } from './db';
-import { continueMockRecovery, startMockRecovery } from './passwordRecovery';
 import { SIGNED_IN_USER_BY_ROLE, type MockPost, type MockUser } from './fixtures';
 import {
   checkNetwork,
@@ -43,7 +37,7 @@ import {
  * - no contact number outside revealContact
  * - status values per post type, and closed posts can't be reopened
  * - ownership checks on every post write
- * - role checks on every admin call; faculty admins only see their own faculty
+ * - role checks on every admin call
  * - every write validated with the shared zod schemas
  */
 
@@ -55,53 +49,26 @@ async function start(): Promise<void> {
   checkNetwork();
 }
 
-/** The signed-in fixture user, whatever their account state. Throws 401 when signed out. */
+/** The signed-in fixture user. Throws 401 when signed out; required by every call but auth.*. */
 function sessionUser(): MockUser {
   const { signedIn, role } = mockControls.get();
   if (!signedIn) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
   const user = db.users.find((u) => u.id === SIGNED_IN_USER_BY_ROLE[role]);
   if (!user) throw new ApiError(401, 'UNAUTHENTICATED', 'Please sign in.');
-  // One account can be signed in under more than one role (Rajkumar is both the
-  // faculty admin and the super admin), so the switcher's role wins.
-  user.role = role;
   return user;
 }
 
-/** Throws the account-state code chosen on the dev switcher (anything but APPROVED). */
-function assertAccountUsable(): void {
-  const { accountState } = mockControls.get();
-  if (accountState === 'PENDING_APPROVAL')
-    throw new ApiError(403, 'PENDING_APPROVAL', 'Your registration is waiting for admin approval.');
-  if (accountState === 'REJECTED')
-    throw new ApiError(403, 'REJECTED', 'Your registration was rejected. You may register again.');
-  if (accountState === 'NOT_REGISTERED')
-    throw new ApiError(403, 'NOT_REGISTERED', 'No Lost Find account was found for this sign-in.');
-}
-
-/** Mock Change Password treats this as a wrong current password. */
-export const MOCK_WRONG_PASSWORD = 'Wrong-pass1';
+/** The code every mock sign-in accepts. */
+export const MOCK_SIGN_IN_CODE = '123456';
 
 /** The messages the http client shows for Asgardeo's refusals, so the mock reads the same. */
 const SIGN_IN_REFUSALS: Record<MockSignInRefusal, string> = {
-  INVALID_CREDENTIALS: 'Incorrect email or password. 4 attempts left.',
-  EMAIL_NOT_VERIFIED: 'Verify your email first: open the link we sent to your university email.',
-  ACCOUNT_LOCKED:
-    'Your account is locked after too many wrong passwords. Try again later or reset your password.',
+  INVALID_CODE: 'The code is incorrect or has expired. Check it or ask for a new one.',
+  ACCOUNT_LOCKED: 'Your account is locked after too many wrong codes. Please try again later.',
 };
 
-/** Signed in and APPROVED: required by every call except auth.* and me.get. */
-function approvedUser(): MockUser {
-  const user = sessionUser();
-  assertAccountUsable();
-  return user;
-}
-
 function requireAdmin(user: MockUser): void {
-  if (user.role === 'STUDENT') throw forbidden('Admins only.');
-}
-
-function requireSuperAdmin(user: MockUser): void {
-  if (user.role !== 'SUPER_ADMIN') throw forbidden('Super admin only.');
+  if (user.role !== 'ADMIN') throw forbidden('Admins only.');
 }
 
 // ---------- mappers (server row → API response) ----------
@@ -118,7 +85,6 @@ function toMe(u: MockUser): Me {
     registrationNo: u.registrationNo,
     photoUrl: u.photoUrl,
     role: u.role,
-    status: u.status,
     pushEnabled: u.pushEnabled,
   };
 }
@@ -149,20 +115,7 @@ function toDetail(p: MockPost, viewerId: string): PostDetail {
   return {
     ...toSummary(p, viewerId),
     photoUrls: [...p.photoUrls],
-    postedBy: { fullName: owner?.fullName ?? 'Unknown', faculty: owner?.faculty ?? '' },
-  };
-}
-
-function toPending(u: MockUser): PendingRegistration {
-  return {
-    id: u.id,
-    fullName: u.fullName,
-    registrationNo: u.registrationNo,
-    degreeProgramme: u.degreeProgramme,
-    email: u.email,
-    faculty: u.faculty,
-    facultyOther: u.facultyOther,
-    requestedAt: u.requestedAt,
+    postedBy: { fullName: owner?.fullName ?? 'Unknown', faculty: owner?.faculty ?? null },
   };
 }
 
@@ -203,31 +156,6 @@ function findOwnPost(id: string, user: MockUser): MockPost {
   return post;
 }
 
-function findUser(id: string): MockUser {
-  const user = db.users.find((u) => u.id === id);
-  if (!user) throw notFound('User');
-  return user;
-}
-
-/** A faculty admin may only act on their own faculty; the super admin on any. */
-function assertFacultyScope(admin: MockUser, target: MockUser): void {
-  if (admin.role === 'FACULTY_ADMIN' && target.faculty !== admin.faculty) {
-    throw forbidden('You can only manage registrations from your own faculty.');
-  }
-}
-
-function notify(userId: string, type: NotificationType, title: string, body: string): void {
-  db.notifications.push({
-    id: newId('n'),
-    userId,
-    type,
-    title,
-    body,
-    readAt: null,
-    createdAt: nowIso(),
-  });
-}
-
 /** Newest item date first, then newest post. */
 const byNewest = (a: MockPost, b: MockPost) =>
   b.itemDate.localeCompare(a.itemDate) || b.createdAt.localeCompare(a.createdAt);
@@ -236,47 +164,20 @@ const byNewest = (a: MockPost, b: MockPost) =>
 
 export const mockClient: ApiClient = {
   auth: {
-    async register(input) {
+    async startSignIn(input) {
       await start();
-      const data = parseOrThrow(registerSchema, input);
-      const existing = db.users.find((u) => u.email === data.email);
-      if (existing && existing.status !== 'REJECTED') {
-        throw new ApiError(409, 'CONFLICT', 'This email is already registered.', {
-          email: 'This email is already registered.',
-        });
-      }
-      const fields: MockUser = {
-        id: existing?.id ?? newId('u'),
-        fullName: data.fullName,
-        gender: data.gender,
-        email: data.email,
-        faculty: data.faculty,
-        facultyOther: data.facultyOther ?? null,
-        degreeProgramme: data.degreeProgramme,
-        registrationNo: data.registrationNo,
-        photoUrl: null,
-        role: 'STUDENT',
-        status: 'PENDING_EMAIL', // Asgardeo sends the verification email
-        pushEnabled: true,
-        requestedAt: nowIso(),
-      };
-      // A rejected student registering again reuses their row.
-      if (existing) Object.assign(existing, fields);
-      else db.users.push(fields);
+      // Any university address works; the signed-in user is the one picked on the gallery
+      // switcher, and no email is sent.
+      const { email } = parseOrThrow(startSignInSchema, input);
+      return { email, flowId: 'mock', authenticatorId: 'mock', authnUrl: '', codeVerifier: '' };
     },
 
-    async resendVerification(email) {
+    async confirmSignIn(_challenge, input) {
       await start();
-      parseOrThrow(resendVerificationSchema, { email });
-      // Same response whether or not the email exists.
-    },
-
-    async signIn(input) {
-      await start();
-      // Any valid email and password work; the signed-in user is the one picked on the
-      // gallery switcher. The refusal control stands in for Asgardeo saying no.
-      parseOrThrow(signInSchema, input);
-      const refusal = mockControls.get().signInRefusal;
+      const { code } = parseOrThrow(signInCodeSchema, input);
+      // The refusal control stands in for Asgardeo saying no.
+      const refusal =
+        mockControls.get().signInRefusal ?? (code === MOCK_SIGN_IN_CODE ? null : 'INVALID_CODE');
       if (refusal) throw new ApiError(0, refusal, SIGN_IN_REFUSALS[refusal]);
       mockControls.set({ signedIn: true });
     },
@@ -289,43 +190,21 @@ export const mockClient: ApiClient = {
     async getAccessToken() {
       return mockControls.get().signedIn ? 'mock-access-token' : null;
     },
-
-    async startPasswordRecovery() {
-      await start();
-      return startMockRecovery();
-    },
-
-    async continuePasswordRecovery(answer) {
-      await start();
-      return continueMockRecovery(answer);
-    },
-
-    async changePassword(input) {
-      await start();
-      sessionUser();
-      const data = parseOrThrow(changePasswordSchema, input);
-      // The mock keeps no passwords; this one stands in for a wrong current password.
-      if (data.currentPassword === MOCK_WRONG_PASSWORD) {
-        throw new ApiError(400, 'VALIDATION', 'Please check the highlighted fields.', {
-          currentPassword: 'Your current password is incorrect',
-        });
-      }
-    },
   },
 
   me: {
     async get() {
       await start();
-      const user = sessionUser();
-      assertAccountUsable();
-      return toMe(user);
+      return toMe(sessionUser());
     },
 
     async update(input) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const data = parseOrThrow(updateMeSchema, input);
       Object.assign(user, data);
+      // A typed faculty name only goes with "Other".
+      if (user.faculty !== 'Other') user.facultyOther = null;
       return toMe(user);
     },
   },
@@ -333,7 +212,7 @@ export const mockClient: ApiClient = {
   faculties: {
     async list() {
       await start();
-      approvedUser();
+      sessionUser();
       return [...FACULTIES];
     },
   },
@@ -341,7 +220,7 @@ export const mockClient: ApiClient = {
   posts: {
     async list(query) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const q = parseOrThrow(postListQuerySchema, query);
       const items = db.posts
         .filter((p) => p.type === q.type)
@@ -363,13 +242,13 @@ export const mockClient: ApiClient = {
 
     async get(id) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       return toDetail(findPost(id), user.id);
     },
 
     async revealContact(id) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const post = findPost(id);
       db.reveals.push({ postId: post.id, viewerId: user.id, createdAt: nowIso() });
       return { contactNumber: post.contactNumber };
@@ -377,7 +256,7 @@ export const mockClient: ApiClient = {
 
     async create(input) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const data = parseOrThrow(createPostSchema, input);
       const post: MockPost = {
         id: newId('p'),
@@ -402,7 +281,7 @@ export const mockClient: ApiClient = {
 
     async update(id, input) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const post = findOwnPost(id, user);
       const data = parseOrThrow(updatePostSchema, input);
       if (data.type !== post.type) {
@@ -427,7 +306,7 @@ export const mockClient: ApiClient = {
 
     async setStatus(id, status) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const post = findOwnPost(id, user);
       parseOrThrow(setPostStatusSchema, { status });
       if (!STATUSES_BY_TYPE[post.type].includes(status)) {
@@ -445,7 +324,7 @@ export const mockClient: ApiClient = {
 
     async remove(id) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const post = findOwnPost(id, user);
       db.posts = db.posts.filter((p) => p.id !== post.id);
     },
@@ -454,7 +333,7 @@ export const mockClient: ApiClient = {
   uploads: {
     async uploadPhoto(localUri) {
       await start();
-      approvedUser();
+      sessionUser();
       // The real client uploads to Vercel Blob; the mock just keeps the local file.
       return { url: localUri };
     },
@@ -463,7 +342,7 @@ export const mockClient: ApiClient = {
   notifications: {
     async list(cursor) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const items = db.notifications
         .filter((n) => n.userId === user.id)
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
@@ -473,7 +352,7 @@ export const mockClient: ApiClient = {
 
     async markRead(ids) {
       await start();
-      const user = approvedUser();
+      const user = sessionUser();
       const now = nowIso();
       for (const n of db.notifications) {
         if (n.userId === user.id && ids.includes(n.id) && !n.readAt) n.readAt = now;
@@ -482,116 +361,21 @@ export const mockClient: ApiClient = {
   },
 
   admin: {
-    async listRegistrations(query) {
-      await start();
-      const admin = approvedUser();
-      requireAdmin(admin);
-      const q = parseOrThrow(registrationListQuerySchema, query);
-      const items = db.users
-        .filter((u) => u.status === 'PENDING_APPROVAL')
-        // Faculty admins always get their own faculty; the filters are for the super admin.
-        .filter((u) =>
-          admin.role === 'FACULTY_ADMIN'
-            ? u.faculty === admin.faculty
-            : !q.faculty?.length || q.faculty.includes(u.faculty),
-        )
-        .filter((u) => !q.from || u.requestedAt.slice(0, 10) >= q.from)
-        .filter((u) => !q.to || u.requestedAt.slice(0, 10) <= q.to)
-        .sort((a, b) => b.requestedAt.localeCompare(a.requestedAt))
-        .map(toPending);
-      const pageResult = paginate(items, q.cursor);
-      // forceEmpty empties the page, so the total follows it.
-      return { ...pageResult, total: mockControls.get().forceEmpty ? 0 : items.length };
-    },
-
-    async approve(id) {
-      await start();
-      const admin = approvedUser();
-      requireAdmin(admin);
-      const target = findUser(id);
-      assertFacultyScope(admin, target);
-      if (target.status !== 'PENDING_APPROVAL') {
-        throw new ApiError(409, 'CONFLICT', 'This registration is not pending.');
-      }
-      target.status = 'APPROVED';
-      notify(
-        target.id,
-        'ACCOUNT_APPROVED',
-        'Account Approved',
-        'Your account has been approved by your faculty admin. You can now use the Lost Find system.',
-      );
-    },
-
-    async reject(id) {
-      await start();
-      const admin = approvedUser();
-      requireAdmin(admin);
-      const target = findUser(id);
-      assertFacultyScope(admin, target);
-      if (target.status !== 'PENDING_APPROVAL') {
-        throw new ApiError(409, 'CONFLICT', 'This registration is not pending.');
-      }
-      // The server also deletes the Asgardeo user here, so the student can register again.
-      target.status = 'REJECTED';
-    },
-
     async listUsers(query) {
       await start();
-      const admin = approvedUser();
-      requireSuperAdmin(admin);
+      requireAdmin(sessionUser());
       const q = parseOrThrow(userListQuerySchema, query);
       const needle = q.q?.toLowerCase();
       const items = db.users
-        // The super admin is also the faculty admin of their own faculty, so they are listed
-        // on the Faculty Admins tab too (shown with a Super Admin badge, never revocable).
-        .filter(
-          (u) =>
-            u.status === 'APPROVED' &&
-            (u.role === q.role || (q.role === 'FACULTY_ADMIN' && u.role === 'SUPER_ADMIN')),
-        )
-        .filter((u) => !q.faculty?.length || q.faculty.includes(u.faculty))
+        .filter((u) => !q.faculty?.length || (u.faculty !== null && q.faculty.includes(u.faculty)))
         .filter(
           (u) =>
             !needle ||
-            [u.fullName, u.email, u.registrationNo].some((v) => v.toLowerCase().includes(needle)),
+            [u.fullName, u.email, u.registrationNo].some((v) => v?.toLowerCase().includes(needle)),
         )
         .sort((a, b) => a.fullName.localeCompare(b.fullName))
         .map(toAdminUser);
       return paginate(items, q.cursor);
-    },
-
-    async promote(id) {
-      await start();
-      const admin = approvedUser();
-      requireSuperAdmin(admin);
-      const target = findUser(id);
-      if (target.role !== 'STUDENT' || target.status !== 'APPROVED') {
-        throw new ApiError(409, 'CONFLICT', 'Only approved students can be promoted.');
-      }
-      target.role = 'FACULTY_ADMIN';
-      notify(
-        target.id,
-        'ROLE_PROMOTED',
-        'You are now a Faculty Admin',
-        `You can approve student registrations for ${target.faculty}.`,
-      );
-    },
-
-    async revoke(id) {
-      await start();
-      const admin = approvedUser();
-      requireSuperAdmin(admin);
-      const target = findUser(id);
-      if (target.role !== 'FACULTY_ADMIN') {
-        throw new ApiError(409, 'CONFLICT', 'This user is not a faculty admin.');
-      }
-      target.role = 'STUDENT';
-      notify(
-        target.id,
-        'ROLE_REVOKED',
-        'Admin rights removed',
-        'You are now a student account again.',
-      );
     },
   },
 };
@@ -599,7 +383,6 @@ export const mockClient: ApiClient = {
 export {
   mockControls,
   useMockControls,
-  type MockAccountState,
   type MockControls,
   type MockSignInRefusal,
 } from './controls';

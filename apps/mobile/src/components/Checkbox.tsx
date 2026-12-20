@@ -12,7 +12,7 @@ type CheckboxProps = {
   error?: string;
 };
 
-/** Square checkbox with a label, e.g. the terms agreement on the register form. */
+/** Square checkbox with a label, e.g. the options of a filter sheet. */
 export function Checkbox({ checked, onChange, children, error }: CheckboxProps) {
   return (
     <View style={styles.wrap}>

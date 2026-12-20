@@ -13,9 +13,9 @@ type ButtonProps = {
   variant?: ButtonVariant;
   /** default 44 px, large 48 px (welcome screen), small 32 px (Promote / Revoke). */
   size?: ButtonSize;
-  /** Icon after the label, e.g. arrow-right on Register. */
+  /** Icon after the label, e.g. arrow-right on Sign In. */
   trailingIcon?: IconName;
-  /** Icon before the label, e.g. x on Reject, check on Approve, phone on Reveal Contact. */
+  /** Icon before the label, e.g. phone on Reveal Contact. */
   leadingIcon?: IconName;
   disabled?: boolean;
   /** Shows a spinner instead of the label and blocks presses. */

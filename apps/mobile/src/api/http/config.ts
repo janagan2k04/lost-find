@@ -34,10 +34,6 @@ export function asgardeoUrls() {
       tokenEndpoint: `${base}/oauth2/token`,
       revocationEndpoint: `${base}/oauth2/revoke`,
     },
-    /** Asgardeo's Self Password Update API: the signed-in user changes their own password. */
-    changePassword: `${base}/api/users/v1/me/change-password`,
-    /** Runs the flows built in Asgardeo's Flow Builder, e.g. password recovery. Needs no token. */
-    flowExecution: `${base}/api/server/v1/flow/execute`,
   };
 }
 

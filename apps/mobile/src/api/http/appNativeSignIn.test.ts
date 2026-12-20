@@ -1,6 +1,6 @@
 import { TokenResponse, exchangeCodeAsync } from 'expo-auth-session';
 import { ApiError } from '../types';
-import { refusalFor, signInWithPassword } from './appNativeSignIn';
+import { requestCode, submitCode } from './appNativeSignIn';
 
 jest.mock('./config', () => ({
   httpConfig: (key: string) => ({ asgardeoOrg: 'lostfind', asgardeoClientId: 'cid' })[key],
@@ -31,41 +31,41 @@ const json = (status: number, body: unknown) =>
 const fetchMock = jest.fn<Promise<Response>, [string, RequestInit]>();
 globalThis.fetch = fetchMock as unknown as typeof fetch;
 
-/** What Asgardeo answers when a flow starts: one username-and-password step. */
-const flowStarted = {
+/** Asgardeo's answer while the Email OTP step waits for one input. */
+const asking = (param: 'username' | 'OTPCode', messages?: object[]) => ({
   flowId: 'flow-1',
-  flowStatus: 'INCOMPLETE',
+  flowStatus: messages ? 'FAIL_INCOMPLETE' : 'INCOMPLETE',
   nextStep: {
     stepType: 'AUTHENTICATOR_PROMPT',
-    authenticators: [{ authenticatorId: 'basic-id', requiredParams: ['username', 'password'] }],
+    authenticators: [{ authenticatorId: 'email-otp-id', requiredParams: [param] }],
+    messages,
   },
   links: [{ name: 'authentication', href: 'https://asgardeo.test/oauth2/authn', method: 'POST' }],
-};
-
-const refused = (messageId: string, context?: { key: string; value: string }[]) => ({
-  flowId: 'flow-1',
-  flowStatus: 'FAIL_INCOMPLETE',
-  nextStep: { messages: [{ type: 'ERROR', messageId, message: 'refused', context }] },
 });
 
-const credentials = { email: '2024cs086@stu.ucsc.cmb.ac.lk', password: 'secret123' };
+const EMAIL = '2024cs086@stu.ucsc.cmb.ac.lk';
+const challenge = {
+  email: EMAIL,
+  flowId: 'flow-1',
+  authenticatorId: 'email-otp-id',
+  authnUrl: 'https://asgardeo.test/oauth2/authn',
+  codeVerifier: 'verifier-1',
+};
 
 beforeEach(() => {
   fetchMock.mockReset();
   jest.mocked(exchangeCodeAsync).mockReset();
 });
 
-describe('signInWithPassword', () => {
-  it('starts a direct flow with PKCE, sends the credentials, then exchanges the code', async () => {
+describe('requestCode', () => {
+  it('starts a direct flow with PKCE and asks for a code for the address', async () => {
     fetchMock
-      .mockResolvedValueOnce(json(200, flowStarted))
-      .mockResolvedValueOnce(
-        json(200, { flowStatus: 'SUCCESS_COMPLETED', authData: { code: 'code-1' } }),
-      );
-    const tokens = new TokenResponse({ accessToken: 'access-1' });
-    jest.mocked(exchangeCodeAsync).mockResolvedValue(tokens);
+      .mockResolvedValueOnce(json(200, asking('username')))
+      .mockResolvedValueOnce(json(200, asking('OTPCode')));
 
-    await expect(signInWithPassword(credentials)).resolves.toBe(tokens);
+    const result = await requestCode(EMAIL);
+    expect(result).toMatchObject({ email: EMAIL, flowId: 'flow-1' });
+    expect(result.codeVerifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
 
     const [authorizeUrl, authorize] = fetchMock.mock.calls[0]!;
     expect(authorizeUrl).toBe('https://asgardeo.test/oauth2/authorize');
@@ -75,91 +75,89 @@ describe('signInWithPassword', () => {
     expect(params.get('code_challenge_method')).toBe('S256');
     // The hash is sent URL-safe and without padding.
     expect(params.get('code_challenge')).toBe('hash-with_padding');
-    // Always ask for the password, even if Asgardeo still has a session for this phone.
+    // Always ask for a code, even if Asgardeo still has a session for this phone.
     expect(params.get('prompt')).toBe('login');
 
     const [authnUrl, authn] = fetchMock.mock.calls[1]!;
     expect(authnUrl).toBe('https://asgardeo.test/oauth2/authn');
     expect(JSON.parse(String(authn.body))).toEqual({
       flowId: 'flow-1',
-      selectedAuthenticator: {
-        authenticatorId: 'basic-id',
-        params: { username: credentials.email, password: credentials.password },
-      },
+      selectedAuthenticator: { authenticatorId: 'email-otp-id', params: { username: EMAIL } },
     });
-
-    const [exchange] = jest.mocked(exchangeCodeAsync).mock.calls[0]!;
-    expect(exchange.code).toBe('code-1');
-    expect(exchange.extraParams?.code_verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
-  });
-
-  it('turns a wrong password into INVALID_CREDENTIALS with the attempts left', async () => {
-    fetchMock
-      .mockResolvedValueOnce(json(200, flowStarted))
-      .mockResolvedValueOnce(
-        json(200, refused('17002', [{ key: 'remainingAttempts', value: '4' }])),
-      );
-
-    const error = await signInWithPassword(credentials).catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({
-      code: 'INVALID_CREDENTIALS',
-      message: 'Incorrect email or password. 4 attempts left.',
-    });
-    expect(exchangeCodeAsync).not.toHaveBeenCalled();
   });
 
   it('refuses a login flow with a step the app has no screen for', async () => {
     fetchMock.mockResolvedValueOnce(
-      json(200, { ...flowStarted, nextStep: { authenticators: [{ authenticatorId: 'totp' }] } }),
+      json(200, {
+        ...asking('username'),
+        nextStep: { authenticators: [{ authenticatorId: 'x' }] },
+      }),
     );
-    await expect(signInWithPassword(credentials)).rejects.toMatchObject({ code: 'SERVER_ERROR' });
+    await expect(requestCode(EMAIL)).rejects.toMatchObject({ code: 'SERVER_ERROR' });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('never accepts a code that was issued without checking the password', async () => {
+  it('never accepts a flow that finished without asking for a code', async () => {
     fetchMock.mockResolvedValueOnce(
       json(200, { flowStatus: 'SUCCESS_COMPLETED', authData: { code: 'from-old-session' } }),
     );
-    await expect(signInWithPassword(credentials)).rejects.toMatchObject({ code: 'SERVER_ERROR' });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(requestCode(EMAIL)).rejects.toMatchObject({ code: 'SERVER_ERROR' });
     expect(exchangeCodeAsync).not.toHaveBeenCalled();
   });
 
   it('reports NETWORK when Asgardeo cannot be reached', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('Network request failed'));
-    await expect(signInWithPassword(credentials)).rejects.toMatchObject({ code: 'NETWORK' });
+    await expect(requestCode(EMAIL)).rejects.toMatchObject({ code: 'NETWORK' });
   });
 
   it("shows Asgardeo's description when it rejects the request", async () => {
     fetchMock.mockResolvedValueOnce(
       json(400, { code: 'ABA-60001', description: 'App-native authentication is disabled.' }),
     );
-    await expect(signInWithPassword(credentials)).rejects.toMatchObject({
+    await expect(requestCode(EMAIL)).rejects.toMatchObject({
       code: 'SERVER_ERROR',
       message: 'App-native authentication is disabled.',
     });
   });
 });
 
-describe('refusalFor', () => {
-  const message = (messageId: string, text = 'refused') => ({ messageId, message: text });
+describe('submitCode', () => {
+  it('sends the code, then exchanges the authorization code with the PKCE verifier', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, { flowStatus: 'SUCCESS_COMPLETED', authData: { code: 'auth-code-1' } }),
+    );
+    const tokens = new TokenResponse({ accessToken: 'access-1' });
+    jest.mocked(exchangeCodeAsync).mockResolvedValue(tokens);
+
+    await expect(submitCode(challenge, '123456')).resolves.toBe(tokens);
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0]![1].body))).toEqual({
+      flowId: 'flow-1',
+      selectedAuthenticator: { authenticatorId: 'email-otp-id', params: { OTPCode: '123456' } },
+    });
+    const [exchange] = jest.mocked(exchangeCodeAsync).mock.calls[0]!;
+    expect(exchange.code).toBe('auth-code-1');
+    expect(exchange.extraParams?.code_verifier).toBe('verifier-1');
+  });
 
   it.each([
-    ['17001', 'INVALID_CREDENTIALS'],
-    ['17002', 'INVALID_CREDENTIALS'],
-    ['17012', 'EMAIL_NOT_VERIFIED'],
-    ['17003', 'ACCOUNT_LOCKED'],
-  ])('maps messageId %s to %s', (id, code) => {
-    expect(refusalFor(message(id)).code).toBe(code);
+    ['the step is simply asked again', asking('OTPCode')],
+    ['an error message comes with it', asking('OTPCode', [{ messageId: '17002' }])],
+  ])('turns a wrong code into INVALID_CODE when %s', async (_name, answer) => {
+    fetchMock.mockResolvedValueOnce(json(200, answer));
+    const error = await submitCode(challenge, '000000').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: 'INVALID_CODE' });
+    expect(exchangeCodeAsync).not.toHaveBeenCalled();
   });
 
-  it('treats an unknown id that mentions a lock as ACCOUNT_LOCKED', () => {
-    expect(refusalFor(message('99999', 'user.account.locked')).code).toBe('ACCOUNT_LOCKED');
-  });
-
-  it('falls back to SERVER_ERROR', () => {
-    expect(refusalFor(message('99999')).code).toBe('SERVER_ERROR');
-    expect(refusalFor(undefined).code).toBe('SERVER_ERROR');
-  });
+  it.each([{ messageId: '17003' }, { messageId: '99999', message: 'user.account.locked' }])(
+    'reports a locked account (%j)',
+    async (message) => {
+      fetchMock.mockResolvedValueOnce(json(200, asking('OTPCode', [message])));
+      await expect(submitCode(challenge, '000000')).rejects.toMatchObject({
+        code: 'ACCOUNT_LOCKED',
+      });
+    },
+  );
 });

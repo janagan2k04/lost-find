@@ -14,17 +14,12 @@ const envSchema = z.object({
   ASGARDEO_ORG: z.string().min(1),
   // Client id of the Mobile application: access tokens must carry it as their audience.
   ASGARDEO_CLIENT_ID: z.string().min(1),
-  // Machine-to-machine application used for SCIM2 (create / read / delete users).
+  // Machine-to-machine application used for SCIM2 (create / read users).
   // The secret lives only here, never in the app.
   ASGARDEO_M2M_CLIENT_ID: z.string().min(1),
   ASGARDEO_M2M_CLIENT_SECRET: z.string().min(1),
   // Override for testing against another Asgardeo host; normally derived from the org.
   ASGARDEO_BASE_URL: z.url().optional(),
-  // Brevo sends the approved / rejected emails. Without a key the API only logs them.
-  BREVO_API_KEY: z.string().min(1).optional(),
-  // The sender, which must be verified in Brevo.
-  MAIL_FROM_EMAIL: z.email().optional(),
-  MAIL_FROM_NAME: z.string().min(1).default('Lost Find'),
 });
 
 export type Env = z.infer<typeof envSchema> & { asgardeoBaseUrl: string };

@@ -4,7 +4,7 @@ import { documentsUpdated, termsSections } from '@/content/documents';
 
 /**
  * `/terms` — Terms and Conditions — the rules for using Lost Find.
- * Reachable before sign-in, from Register, as well as from Settings / Profile.
+ * Reachable before sign-in, from Sign In, as well as from Settings / Profile.
  */
 export default function TermsScreen() {
   return (

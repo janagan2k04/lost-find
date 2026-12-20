@@ -4,7 +4,7 @@ import { createApp } from '../src/app';
 import { createTokenVerifier } from '../src/auth/tokens';
 import { createPrisma } from '../src/db';
 import type { Prisma } from '../src/generated/prisma/client';
-import { FakeMailer } from './fakeMailer';
+import { FACULTY_EMAIL_DOMAINS } from '../src/seed';
 import { FakeScim } from './fakeScim';
 import { testDatabaseUrl } from './testDatabase';
 
@@ -44,15 +44,10 @@ export async function signToken(
 
 // ---------- app and data ----------
 
-/** The app wired to the test database, test tokens, a fresh fake Asgardeo and a fake mailer. */
+/** The app wired to the test database, test tokens, and a fresh fake Asgardeo. */
 export function makeApp() {
   const scim = new FakeScim();
-  const mailer = new FakeMailer();
-  return {
-    app: createApp({ prisma: testPrisma, verifyToken: testVerifier, scim, mailer }),
-    scim,
-    mailer,
-  };
+  return { app: createApp({ prisma: testPrisma, verifyToken: testVerifier, scim }), scim };
 }
 
 /** Empties every table and puts the faculties back. Call in beforeEach. */
@@ -60,12 +55,14 @@ export async function resetDb(): Promise<void> {
   await testPrisma.$executeRawUnsafe(
     'TRUNCATE contact_reveals, notifications, post_photos, posts, users, faculties RESTART IDENTITY CASCADE',
   );
-  await testPrisma.faculty.createMany({ data: FACULTIES.map((name) => ({ name })) });
+  await testPrisma.faculty.createMany({
+    data: FACULTIES.map((name) => ({ name, emailDomain: FACULTY_EMAIL_DOMAINS[name] ?? null })),
+  });
 }
 
 let counter = 0;
 
-/** Inserts a user (an approved UCSC student unless overridden) and returns the row. */
+/** Inserts a user (a UCSC student unless overridden) and returns the row. */
 export async function createUser(
   overrides: Partial<Prisma.UserUncheckedCreateInput> & { facultyName?: string } = {},
 ) {
@@ -81,7 +78,6 @@ export async function createUser(
       registrationNo: `2024/CS/${n}`,
       email: `2024cs${n}@stu.ucsc.cmb.ac.lk`,
       asgardeoUserId: `asgardeo-${n}`,
-      status: 'APPROVED',
       ...fields,
     },
   });

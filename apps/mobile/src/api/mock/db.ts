@@ -9,7 +9,7 @@ import {
 
 /**
  * In-memory "database" for the mock API, seeded from the fixtures.
- * Writes (create post, approve, …) change it until the app reloads or `resetDb()` runs.
+ * Writes (create post, edit profile, …) change it until the app reloads or `resetDb()` runs.
  */
 export type MockDb = {
   users: MockUser[];

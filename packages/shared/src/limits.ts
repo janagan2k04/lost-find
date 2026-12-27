@@ -16,7 +16,7 @@ export const LIMITS = {
   photoMaxBytes: 3 * 1024 * 1024, // 9.7
   photoLongestSide: 1600, // resized on the phone before upload
   profilePhotoSide: 512, // 9.14
-  passwordMin: 8, // must match the password policy set in the Asgardeo console
-  passwordMax: 30, // must match the password policy set in the Asgardeo console
+  signInCodeLength: 6, // must match the Email OTP length set in the Asgardeo console
+  revealsPerHour: 20, // contact numbers one user can reveal, not counting their own posts
   pageSize: 10, // items per page in every list
 } as const;

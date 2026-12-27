@@ -3,25 +3,13 @@ import { StyleSheet, View } from 'react-native';
 import { spacing } from '@/theme';
 import { AppText } from './AppText';
 import { Avatar } from './Avatar';
-import { Button } from './Button';
 import { Card } from './Card';
 import { RoleBadge } from './Pills';
 
-type UserCardProps = {
-  user: AdminUser;
-  /** Students tab → Promote; Faculty Admins tab → Revoke. */
-  action: 'promote' | 'revoke';
-  onAction: () => void;
-};
-
-/**
- * One user on Manage Users: avatar, name, email, then "Faculty · Reg. no." (Students tab) or
- * "Faculty: UCSC" (Faculty Admins tab), and a small action button.
- * The super admin also appears on the Faculty Admins tab; they get a "Super Admin" badge
- * instead of Revoke, because that role cannot be removed from the app.
- */
-export function UserCard({ user, action, onAction }: UserCardProps) {
-  const isSuperAdmin = user.role === 'SUPER_ADMIN';
+/** One user on the admin's Users screen: avatar, name, email and "Faculty · Reg. no.". */
+export function UserCard({ user }: { user: AdminUser }) {
+  // Both are optional profile details, so either may be missing.
+  const details = [user.faculty, user.registrationNo].filter(Boolean).join(' · ');
   return (
     <Card>
       <View style={styles.row}>
@@ -33,22 +21,13 @@ export function UserCard({ user, action, onAction }: UserCardProps) {
           <AppText variant="body" numberOfLines={1}>
             {user.email}
           </AppText>
-          <AppText variant="body" color="secondary" numberOfLines={1}>
-            {action === 'revoke'
-              ? `Faculty: ${user.faculty}`
-              : `${user.faculty} · ${user.registrationNo}`}
-          </AppText>
+          {!!details && (
+            <AppText variant="body" color="secondary" numberOfLines={1}>
+              {details}
+            </AppText>
+          )}
         </View>
-        {isSuperAdmin ? (
-          <RoleBadge label="Super Admin" />
-        ) : (
-          <Button
-            label={action === 'promote' ? 'Promote' : 'Revoke'}
-            variant={action === 'promote' ? 'outline' : 'danger'}
-            size="small"
-            onPress={onAction}
-          />
-        )}
+        {user.role === 'ADMIN' && <RoleBadge label="Admin" />}
       </View>
     </Card>
   );

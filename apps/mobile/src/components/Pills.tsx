@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { colors, radius, sizes, spacing } from '@/theme';
 import { AppText } from './AppText';
 
-/** Amber count on the Pending Registrations row of the admin profile (20 px high). */
+/** Amber count on a list row (20 px high). */
 export function CountPill({ count }: { count: number }) {
   return (
     <View style={[styles.pill, styles.count]} accessibilityLabel={`${count} pending`}>
@@ -13,7 +13,7 @@ export function CountPill({ count }: { count: number }) {
   );
 }
 
-/** Role under the email on the admin profile, e.g. "Faculty Admin - UCSC" (24 px high). */
+/** Role under the email on the admin profile, and on the admin's user card (24 px high). */
 export function RoleBadge({ label }: { label: string }) {
   return (
     <View style={[styles.pill, styles.role]}>

@@ -1,4 +1,4 @@
-import type { CreatePostInput } from '@lostfind/shared';
+import { LIMITS, type CreatePostInput } from '@lostfind/shared';
 import { mockControls } from './controls';
 import { mockClient as api } from './index';
 import { expectApiError, resetMock } from './testUtils';
@@ -29,6 +29,14 @@ describe('mock posts', () => {
   it('returns the contact number only from revealContact', async () => {
     const result = await api.posts.revealContact('p-nimal-wallet');
     expect(result.contactNumber).toBe('071 234 5678');
+  });
+
+  it('limits reveals per hour, except on your own posts', async () => {
+    const theirs = (await api.posts.list({ type: 'FOUND' })).items.find((p) => !p.isOwner)!;
+    for (let i = 0; i < LIMITS.revealsPerHour; i++) await api.posts.revealContact(theirs.id);
+    const error = await expectApiError(api.posts.revealContact(theirs.id));
+    expect(error.code).toBe('RATE_LIMITED');
+    await expect(api.posts.revealContact('p-nimal-wallet')).resolves.toBeDefined();
   });
 
   it('paginates with nextCursor and then null', async () => {

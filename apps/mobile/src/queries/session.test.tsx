@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { api, ApiError } from '@/api';
 import { mockControls } from '@/api/mock';
 import { resetMock } from '@/api/mock/testUtils';
 import { useSession } from './session';
@@ -25,21 +26,17 @@ describe('useSession', () => {
     expect((await sessionStatus()).status).toBe('signedOut');
   });
 
-  it('is ready for an approved account, with the role from GET /me', async () => {
-    mockControls.set({ role: 'SUPER_ADMIN' });
+  it('is ready when signed in, with the role from GET /me', async () => {
+    mockControls.set({ role: 'ADMIN' });
     const session = await sessionStatus();
     expect(session.status).toBe('ready');
-    if (session.status === 'ready') expect(session.me.role).toBe('SUPER_ADMIN');
+    if (session.status === 'ready') expect(session.me.role).toBe('ADMIN');
   });
 
-  it.each(['PENDING_APPROVAL', 'REJECTED', 'NOT_REGISTERED'] as const)(
-    'is blocked with %s',
-    async (accountState) => {
-      mockControls.set({ accountState });
-      const session = await sessionStatus();
-      expect(session).toMatchObject({ status: 'blocked', code: accountState });
-    },
-  );
+  it('asks for a new sign-in when the API does not accept the account', async () => {
+    jest.spyOn(api.me, 'get').mockRejectedValueOnce(new ApiError(403, 'FORBIDDEN', 'No.'));
+    expect((await sessionStatus()).status).toBe('signedOut');
+  });
 
   it('reports a network error so the screen can offer a retry', async () => {
     mockControls.set({ offline: true });

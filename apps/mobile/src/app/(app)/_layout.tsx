@@ -4,10 +4,10 @@ import { CurrentUserContext, useSession } from '@/queries';
 import { colors } from '@/theme';
 
 /**
- * Every screen in the (app) group needs a signed-in, approved user.
- * Anyone else is sent back to `/`, which shows Welcome or the account-status screen.
+ * Every screen in the (app) group needs a signed-in user.
+ * Anyone else is sent back to `/`, which shows Welcome.
  *
- * This is navigation only: the API refuses every call from an unapproved account anyway.
+ * This is navigation only: the API refuses every call without a valid token anyway.
  */
 export default function AppLayout() {
   const session = useSession();

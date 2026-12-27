@@ -80,19 +80,17 @@ describe('request', () => {
         fieldErrors: { email: 'Bad' },
       }),
     );
-    const error = await request('POST', '/auth/register', { auth: false, body: {} }).catch(
-      (e) => e,
-    );
+    const error = await request('POST', '/auth/start', { auth: false, body: {} }).catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error).toMatchObject({ status: 400, code: 'VALIDATION', fieldErrors: { email: 'Bad' } });
   });
 
-  it('403 account states come through as their codes', async () => {
+  it('a refused account comes through as FORBIDDEN', async () => {
     await signInWith('access-1');
-    fetchMock.mockResolvedValue(json(403, { code: 'PENDING_APPROVAL', message: 'Waiting.' }));
+    fetchMock.mockResolvedValue(json(403, { code: 'FORBIDDEN', message: 'No.' }));
     await expect(request('GET', '/me')).rejects.toMatchObject({
       status: 403,
-      code: 'PENDING_APPROVAL',
+      code: 'FORBIDDEN',
     });
   });
 
@@ -185,28 +183,13 @@ describe('admin and notification calls', () => {
   // Imported here so the module mocks above apply to it.
   const { httpClient } = jest.requireActual<typeof import('./index')>('./index');
 
-  it('sends the registration filters as repeated query keys', async () => {
+  it('sends the user filters as repeated query keys', async () => {
     await signInWith('access-1');
-    fetchMock.mockResolvedValue(json(200, { items: [], nextCursor: null, total: 0 }));
-
-    const result = await httpClient.admin.listRegistrations({
-      faculty: ['UCSC', 'Other'],
-      from: '2026-11-01',
-    });
-
-    expect(result.total).toBe(0);
+    fetchMock.mockResolvedValue(json(200, { items: [], nextCursor: null }));
+    await httpClient.admin.listUsers({ faculty: ['UCSC', 'Other'], q: 'kasun' });
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      'https://api.test/api/v1/admin/registrations?faculty=UCSC&faculty=Other&from=2026-11-01',
+      'https://api.test/api/v1/admin/users?faculty=UCSC&faculty=Other&q=kasun',
     );
-  });
-
-  it('approves with an empty 204 response', async () => {
-    await signInWith('access-1');
-    fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
-    await expect(httpClient.admin.approve('u-1')).resolves.toBeUndefined();
-    const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe('https://api.test/api/v1/admin/registrations/u-1/approve');
-    expect(init.method).toBe('POST');
   });
 
   it('marks notifications read with their ids', async () => {

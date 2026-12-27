@@ -1,56 +1,36 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { signInSchema, type SignInInput } from '@lostfind/shared';
+import {
+  LIMITS,
+  signInCodeSchema,
+  startSignInSchema,
+  type SignInCodeInput,
+  type StartSignInInput,
+} from '@lostfind/shared';
 import { Image } from 'expo-image';
-import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { ApiError } from '@/api';
-import { AppText, Button, InfoBox, Input, Logo } from '@/components';
-import { useSignIn } from '@/queries';
-import { colors, radius, sizes, spacing } from '@/theme';
-import { errorMessage } from '@/utils/errors';
+import { api, ApiError, type SignInChallenge } from '@/api';
+import { AppText, Button, Input, Logo } from '@/components';
+import { useConfirmSignIn } from '@/queries';
+import { colors, radius, spacing } from '@/theme';
+import { applyFieldErrors, errorMessage } from '@/utils/errors';
 
-const defaultValues: SignInInput = { email: '', password: '' };
+/** Seconds before "Resend code" can be pressed again. */
+const RESEND_COOLDOWN = 30;
 
 /**
- * `/login?notice=…` — Sign In. `notice` is shown above the form, e.g. after a password change.
- *
- * The email and password go straight to Asgardeo (through `api.auth.signIn`), never to our
- * API, and are not kept after the attempt. Once signed in, `/` decides where to go: Home,
- * or the waiting / rejected screen.
+ * `/login` — Sign In, in two steps on one card: the university email address, then the code
+ * emailed to it. There is no registration; the first sign-in creates the account. Once signed
+ * in, `/` opens Home.
  */
 export default function Login() {
   const insets = useSafeAreaInsets();
-  const { notice } = useLocalSearchParams<{ notice?: string }>();
-  const signIn = useSignIn();
-  const [formError, setFormError] = useState<string | null>(null);
-  const {
-    control,
-    handleSubmit,
-    getValues,
-    resetField,
-    formState: { errors, isSubmitting },
-  } = useForm<SignInInput>({ defaultValues, resolver: zodResolver(signInSchema) });
-
-  const submit = handleSubmit(async (values) => {
-    setFormError(null);
-    try {
-      await signIn(values);
-      router.replace('/');
-    } catch (e) {
-      // An unverified address gets the same screen as after Register, with Resend.
-      if (e instanceof ApiError && e.code === 'EMAIL_NOT_VERIFIED') {
-        router.push({ pathname: '/check-email', params: { email: values.email } });
-        return;
-      }
-      // Don't leave a rejected password in the field.
-      if (e instanceof ApiError && e.code === 'INVALID_CREDENTIALS') resetField('password');
-      setFormError(errorMessage(e));
-    }
-  });
+  // Set once a code has been sent, which moves the card on to the second step.
+  const [challenge, setChallenge] = useState<SignInChallenge | null>(null);
 
   return (
     <View style={styles.root}>
@@ -91,115 +71,245 @@ export default function Login() {
           </View>
 
           <View style={styles.card}>
-            <View style={styles.heading}>
-              <AppText variant="h1" align="center">
-                Welcome Back
-              </AppText>
-              <AppText variant="bodyLarge" color="secondary" align="center">
-                Sign in to your account
-              </AppText>
-            </View>
-
-            {notice && <InfoBox>{notice}</InfoBox>}
-
-            <Controller
-              control={control}
-              name="email"
-              render={({ field }) => (
-                <Input
-                  label="University Email Address"
-                  icon="mail"
-                  placeholder="e.g. 2024cs086@stu.ucsc.cmb.ac.lk"
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="email"
-                  textContentType="username"
-                  returnKeyType="next"
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                  error={errors.email?.message}
-                />
-              )}
-            />
-
-            <Controller
-              control={control}
-              name="password"
-              render={({ field }) => (
-                <Input
-                  label="Password"
-                  icon="lock"
-                  placeholder="Password"
-                  secure
-                  autoComplete="current-password"
-                  textContentType="password"
-                  returnKeyType="go"
-                  onSubmitEditing={submit}
-                  value={field.value}
-                  onChangeText={field.onChange}
-                  onBlur={field.onBlur}
-                  ref={field.ref}
-                  error={errors.password?.message}
-                />
-              )}
-            />
-
-            <AppText
-              variant="labelLarge"
-              color="link"
-              align="right"
-              accessibilityRole="link"
-              // Carries the typed email over, so it doesn't have to be entered twice.
-              onPress={() =>
-                router.push({
-                  pathname: '/forgot-password',
-                  params: { email: getValues('email').trim() },
-                })
-              }
-            >
-              Forgot Password?
-            </AppText>
-
-            <Button
-              label="Sign In"
-              size="large"
-              trailingIcon="arrow-right"
-              onPress={submit}
-              loading={isSubmitting}
-              fullWidth
-            />
-
-            {formError && (
-              <AppText
-                variant="body"
-                color="danger"
-                align="center"
-                accessibilityLiveRegion="polite"
-              >
-                {formError}
-              </AppText>
+            {challenge ? (
+              <CodeStep
+                challenge={challenge}
+                onNewCode={setChallenge}
+                onChangeEmail={() => setChallenge(null)}
+              />
+            ) : (
+              <EmailStep onCodeSent={setChallenge} />
             )}
-
-            <View style={styles.divider} />
-
-            <AppText variant="bodyLarge" color="secondary" align="center">
-              Don&apos;t have an account?{' '}
-              <AppText
-                variant="labelLarge"
-                color="link"
-                accessibilityRole="link"
-                onPress={() => router.replace('/register')}
-              >
-                Register
-              </AppText>
-            </AppText>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </View>
+  );
+}
+
+/** Step 1: checks that the address is a university one, then has a code emailed to it. */
+function EmailStep({ onCodeSent }: { onCodeSent: (challenge: SignInChallenge) => void }) {
+  const [formError, setFormError] = useState<string | null>(null);
+  const {
+    control,
+    handleSubmit,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<StartSignInInput>({
+    defaultValues: { email: '' },
+    resolver: zodResolver(startSignInSchema),
+  });
+
+  const submit = handleSubmit(async (values) => {
+    setFormError(null);
+    try {
+      onCodeSent(await api.auth.startSignIn(values));
+    } catch (e) {
+      if (!applyFieldErrors(e, setError, ['email'])) setFormError(errorMessage(e));
+    }
+  });
+
+  return (
+    <>
+      <Heading title="Welcome" subtitle="Sign in with your university email" />
+      <Controller
+        control={control}
+        name="email"
+        render={({ field }) => (
+          <Input
+            label="University Email Address"
+            icon="mail"
+            placeholder="e.g. 2024cs086@stu.ucsc.cmb.ac.lk"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="email"
+            textContentType="username"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+            error={errors.email?.message}
+          />
+        )}
+      />
+      <Button
+        label="Send Code"
+        size="large"
+        trailingIcon="arrow-right"
+        onPress={submit}
+        loading={isSubmitting}
+        fullWidth
+      />
+      {formError && <FormMessage text={formError} error />}
+      <AppText variant="helper" color="secondary" align="center">
+        By signing in you accept the{' '}
+        <AppText
+          variant="helper"
+          color="link"
+          accessibilityRole="link"
+          onPress={() => router.push('/terms')}
+        >
+          Terms and Conditions
+        </AppText>{' '}
+        and the{' '}
+        <AppText
+          variant="helper"
+          color="link"
+          accessibilityRole="link"
+          onPress={() => router.push('/privacy')}
+        >
+          Privacy Policy
+        </AppText>
+        .
+      </AppText>
+    </>
+  );
+}
+
+type CodeStepProps = {
+  challenge: SignInChallenge;
+  onNewCode: (challenge: SignInChallenge) => void;
+  onChangeEmail: () => void;
+};
+
+/** Step 2: checks the emailed code and signs in. */
+function CodeStep({ challenge, onNewCode, onChangeEmail }: CodeStepProps) {
+  const confirmSignIn = useConfirmSignIn();
+  const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(RESEND_COOLDOWN);
+  const {
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<SignInCodeInput>({
+    defaultValues: { code: '' },
+    resolver: zodResolver(signInCodeSchema),
+  });
+
+  // Count the cooldown down once a second.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  const submit = handleSubmit(async (values) => {
+    setMessage(null);
+    try {
+      await confirmSignIn(challenge, values);
+      router.replace('/');
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'INVALID_CODE') {
+        setError('code', { type: 'server', message: e.message });
+      } else setMessage({ text: errorMessage(e), error: true });
+    }
+  });
+
+  const resend = async () => {
+    setResending(true);
+    setMessage(null);
+    try {
+      onNewCode(await api.auth.startSignIn({ email: challenge.email }));
+      reset();
+      setCooldown(RESEND_COOLDOWN);
+      setMessage({ text: 'We sent you a new code.', error: false });
+    } catch (e) {
+      setMessage({ text: errorMessage(e), error: true });
+    } finally {
+      setResending(false);
+    }
+  };
+
+  return (
+    <>
+      <Heading
+        title="Check Your Email"
+        subtitle={`Enter the ${LIMITS.signInCodeLength}-digit code we sent to ${challenge.email}`}
+      />
+      <Controller
+        control={control}
+        name="code"
+        render={({ field }) => (
+          <Input
+            label="Code"
+            icon="lock"
+            placeholder={'0'.repeat(LIMITS.signInCodeLength)}
+            keyboardType="number-pad"
+            autoComplete="one-time-code"
+            textContentType="oneTimeCode"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            maxLength={LIMITS.signInCodeLength}
+            value={field.value}
+            onChangeText={field.onChange}
+            onBlur={field.onBlur}
+            ref={field.ref}
+            error={errors.code?.message}
+            helper="Can't find it? Check your spam or junk folder."
+          />
+        )}
+      />
+      <Button
+        label="Sign In"
+        size="large"
+        trailingIcon="arrow-right"
+        onPress={submit}
+        loading={isSubmitting}
+        disabled={resending}
+        fullWidth
+      />
+      <Button
+        label={cooldown > 0 ? `Resend code in ${cooldown}s` : 'Resend code'}
+        variant="outline"
+        leadingIcon="refresh-cw"
+        onPress={resend}
+        loading={resending}
+        disabled={cooldown > 0 || isSubmitting}
+        fullWidth
+      />
+      {message && <FormMessage {...message} />}
+      <AppText
+        variant="labelLarge"
+        color="link"
+        align="center"
+        accessibilityRole="link"
+        onPress={onChangeEmail}
+      >
+        Use a different email
+      </AppText>
+    </>
+  );
+}
+
+function Heading({ title, subtitle }: { title: string; subtitle: string }) {
+  return (
+    <View style={styles.heading}>
+      <AppText variant="h1" align="center">
+        {title}
+      </AppText>
+      <AppText variant="bodyLarge" color="secondary" align="center">
+        {subtitle}
+      </AppText>
+    </View>
+  );
+}
+
+function FormMessage({ text, error }: { text: string; error: boolean }) {
+  return (
+    <AppText
+      variant="body"
+      color={error ? 'danger' : 'secondary'}
+      align="center"
+      accessibilityLiveRegion="polite"
+    >
+      {text}
+    </AppText>
   );
 }
 
@@ -222,5 +332,4 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   heading: { gap: spacing.xxs, marginBottom: spacing.xs },
-  divider: { height: sizes.hairline, backgroundColor: colors.border.divider },
 });

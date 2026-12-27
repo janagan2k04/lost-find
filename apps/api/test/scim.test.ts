@@ -23,56 +23,29 @@ function client(fetch: typeof globalThis.fetch) {
 }
 
 describe('Asgardeo SCIM2 client', () => {
-  it('asks Asgardeo to resend the verification code for the email-verification scenario', async () => {
-    const { fn, calls } = fakeFetch([tokenResponse, { status: 202 }]);
-    await client(fn).resendVerification('2024cs086@stu.ucsc.cmb.ac.lk');
+  it('creates a passwordless user with a random password, using an M2M token', async () => {
+    const email = '2024cs086@stu.ucsc.cmb.ac.lk';
+    const created = {
+      status: 201,
+      body: { id: 'abc', userName: `DEFAULT/${email}`, emails: [email] },
+    };
+    const { fn, calls } = fakeFetch([tokenResponse, created, created]);
+    const scim = client(fn);
+    expect(await scim.createUser(email)).toEqual({ id: 'abc', userName: email, email });
+    await scim.createUser(email);
 
-    const [token, resend] = calls;
-    expect(String(token!.init.body)).toContain('internal_user_code_mgt_create');
-    expect(resend!.url).toBe(`${BASE}/api/identity/user/v1.0/resend-code`);
-    expect(JSON.parse(String(resend!.init.body))).toEqual({
-      user: { username: '2024cs086@stu.ucsc.cmb.ac.lk', realm: 'DEFAULT' },
-      properties: [{ key: 'RecoveryScenario', value: 'EMAIL_VERIFICATION' }],
-    });
-  });
-
-  it('turns a refused resend into a ScimError', async () => {
-    const { fn } = fakeFetch([tokenResponse, { status: 403, body: { message: 'Forbidden' } }]);
-    await expect(client(fn).resendVerification('a@cmb.ac.lk')).rejects.toBeInstanceOf(ScimError);
-  });
-
-  it('creates a user with email verification on, using an M2M token', async () => {
-    const { fn, calls } = fakeFetch([
-      tokenResponse,
-      {
-        status: 201,
-        body: {
-          id: 'abc',
-          userName: 'DEFAULT/2024cs086@stu.ucsc.cmb.ac.lk',
-          emails: ['2024cs086@stu.ucsc.cmb.ac.lk'],
-        },
-      },
-    ]);
-    const user = await client(fn).createUser({
-      email: '2024cs086@stu.ucsc.cmb.ac.lk',
-      password: 'Str0ng-pass',
-      fullName: 'Rajkumar Janagan',
-    });
-
-    expect(user).toEqual({
-      id: 'abc',
-      email: '2024cs086@stu.ucsc.cmb.ac.lk',
-      emailVerified: false,
-    });
-
-    const [token, create] = calls;
+    const [token, first, second] = calls;
     expect(token!.url).toBe(`${BASE}/oauth2/token`);
     expect(String(token!.init.body)).toContain('grant_type=client_credentials');
-    expect(create!.url).toBe(`${BASE}/scim2/Users`);
-    expect((create!.init.headers as Record<string, string>).Authorization).toBe('Bearer m2m-token');
-    const body = JSON.parse(String(create!.init.body));
-    expect(body['urn:scim:wso2:schema']).toEqual({ verifyEmail: true });
-    expect(body.name).toEqual({ givenName: 'Rajkumar', familyName: 'Janagan' });
+    expect(first!.url).toBe(`${BASE}/scim2/Users`);
+    expect((first!.init.headers as Record<string, string>).Authorization).toBe('Bearer m2m-token');
+
+    const [a, b] = [first, second].map((c) => JSON.parse(String(c!.init.body)));
+    expect(a.emails).toEqual([{ value: email, primary: true }]);
+    expect(a.name).toEqual({ givenName: '2024cs086', familyName: '2024cs086' });
+    // Accepted by the password policy (8 to 30 characters, upper, lower, number), never reused.
+    expect(a.password).toMatch(/^(?=.*[A-Z])(?=.*[a-z])(?=.*\d).{8,30}$/);
+    expect(a.password).not.toBe(b.password);
   });
 
   it('reuses the M2M token until it is close to expiry', async () => {
@@ -83,22 +56,22 @@ describe('Asgardeo SCIM2 client', () => {
     expect(calls.filter((c) => c.url.endsWith('/oauth2/token'))).toHaveLength(1);
   });
 
-  it('reads emailVerified from the WSO2 schema extension', async () => {
+  it('reads the user name and the email separately', async () => {
     const { fn } = fakeFetch([
       tokenResponse,
       {
         status: 200,
         body: {
           id: 'abc',
-          userName: 'DEFAULT/x@cmb.ac.lk',
-          'urn:scim:wso2:schema': { emailVerified: 'true' },
+          userName: 'DEFAULT/x@stu.cmb.ac.lk',
+          emails: [{ value: 'y@stu.cmb.ac.lk' }],
         },
       },
     ]);
     expect(await client(fn).getUser('abc')).toEqual({
       id: 'abc',
-      email: 'x@cmb.ac.lk',
-      emailVerified: true,
+      userName: 'x@stu.cmb.ac.lk',
+      email: 'y@stu.cmb.ac.lk',
     });
   });
 
@@ -111,14 +84,9 @@ describe('Asgardeo SCIM2 client', () => {
   it('turns an Asgardeo error into a ScimError with its status', async () => {
     const { fn } = fakeFetch([tokenResponse, { status: 409, body: { detail: 'User exists' } }]);
     const err = await client(fn)
-      .createUser({ email: 'x@cmb.ac.lk', password: 'Str0ng-pass', fullName: 'X' })
+      .createUser('x@stu.cmb.ac.lk')
       .catch((e) => e);
     expect(err).toBeInstanceOf(ScimError);
     expect(err.status).toBe(409);
-  });
-
-  it('treats deleting a user that is already gone as success', async () => {
-    const { fn } = fakeFetch([tokenResponse, { status: 404 }]);
-    await expect(client(fn).deleteUser('gone')).resolves.toBeUndefined();
   });
 });

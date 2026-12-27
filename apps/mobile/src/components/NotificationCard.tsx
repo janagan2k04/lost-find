@@ -6,12 +6,8 @@ import { AppText } from './AppText';
 import { Card } from './Card';
 import { Icon, type IconName } from './Icon';
 
-/** Icon and circle colour per notification kind. "Account Approved" is a green check. */
+/** Icon and circle colour per notification kind. */
 const looks: Record<NotificationType, { icon: IconName; color: IconColor; bg: string }> = {
-  ACCOUNT_APPROVED: { icon: 'circle-check', color: 'success', bg: colors.bg.success },
-  ACCOUNT_REJECTED: { icon: 'user-x', color: 'danger', bg: colors.bg.danger },
-  ROLE_PROMOTED: { icon: 'shield-check', color: 'accent', bg: colors.bg.info },
-  ROLE_REVOKED: { icon: 'shield-off', color: 'danger', bg: colors.bg.danger },
   GENERAL: { icon: 'bell', color: 'accent', bg: colors.bg.info },
 };
 

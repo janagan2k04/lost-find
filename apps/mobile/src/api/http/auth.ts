@@ -1,32 +1,24 @@
-import { registerSchema, resendVerificationSchema, signInSchema } from '@lostfind/shared';
+import { signInCodeSchema, startSignInSchema } from '@lostfind/shared';
 import { TokenTypeHint, revokeAsync } from 'expo-auth-session';
 import type { AuthApi } from '../types';
-import { signInWithPassword } from './appNativeSignIn';
-import { changePassword } from './changePassword';
-import { continuePasswordRecovery, startPasswordRecovery } from './passwordRecovery';
+import { requestCode, submitCode } from './appNativeSignIn';
 import { asgardeoUrls, httpConfig } from './config';
 import { request } from './request';
 import { clearTokens, getAccessToken, saveTokens, storedRefreshToken } from './session';
 
 /**
- * Sign-in goes to Asgardeo from our own Login screen (see appNativeSignIn). Registering goes
- * through our API, which creates the Asgardeo user, so the university email rule can't be
- * skipped. Forgot Password and Change Password are our own screens calling Asgardeo's APIs.
+ * Sign-in happens on our own Login screen. Our API first makes sure the address has an Asgardeo
+ * user, then the app asks Asgardeo to email a code and checks it (see appNativeSignIn).
  */
 export const httpAuth: AuthApi = {
-  async register(input) {
-    await request('POST', '/auth/register', { body: registerSchema.parse(input), auth: false });
+  async startSignIn(input) {
+    const { email } = startSignInSchema.parse(input);
+    await request('POST', '/auth/start', { body: { email }, auth: false });
+    return requestCode(email);
   },
 
-  async resendVerification(email) {
-    await request('POST', '/auth/resend-verification', {
-      body: resendVerificationSchema.parse({ email }),
-      auth: false,
-    });
-  },
-
-  async signIn(input) {
-    await saveTokens(await signInWithPassword(signInSchema.parse(input)));
+  async confirmSignIn(challenge, input) {
+    await saveTokens(await submitCode(challenge, signInCodeSchema.parse(input).code));
   },
 
   async signOut() {
@@ -47,10 +39,4 @@ export const httpAuth: AuthApi = {
   },
 
   getAccessToken: () => getAccessToken(),
-
-  changePassword,
-
-  startPasswordRecovery,
-
-  continuePasswordRecovery,
 };

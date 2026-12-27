@@ -9,9 +9,8 @@ import { colors, screenMargin, sizes, spacing } from '@/theme';
 
 /**
  * `/` — the gate every launch passes through.
- *   signed out          → Welcome
- *   approved            → Home
- *   not approved (yet)  → /account-status (waiting, rejected, not registered)
+ *   signed out → Welcome
+ *   signed in  → Home
  */
 export default function Index() {
   const session = useSession();
@@ -21,8 +20,6 @@ export default function Index() {
       return <LaunchScreen />;
     case 'ready':
       return <Redirect href="/home" />;
-    case 'blocked':
-      return <Redirect href="/account-status" />;
     case 'error':
       // e.g. offline at launch with nothing cached yet.
       return (
@@ -37,7 +34,7 @@ export default function Index() {
 
 /**
  * Welcome: logo over a light-blue fade, the campus photo, an amber wave, then Sign In
- * (our Login screen) and Register.
+ * (our Login screen).
  */
 function Welcome() {
   const insets = useSafeAreaInsets();
@@ -79,7 +76,7 @@ function Welcome() {
         </Svg>
       </View>
 
-      {/* Bottom: amber wave, then the two buttons on white. */}
+      {/* Bottom: amber wave, then the button on white. */}
       <View style={styles.bottom}>
         <Svg
           style={styles.wave}
@@ -98,13 +95,6 @@ function Welcome() {
             leadingIcon="log-in"
             onPress={() => router.push('/login')}
           />
-          <Button
-            label="Register"
-            size="large"
-            variant="outline"
-            leadingIcon="user"
-            onPress={() => router.push('/register')}
-          />
         </View>
       </View>
     </View>
@@ -119,5 +109,5 @@ const styles = StyleSheet.create({
   bottom: { backgroundColor: colors.bg.surface },
   // The wave overlaps the bottom of the photo.
   wave: { position: 'absolute', top: -sizes.welcomeWave + spacing.xs, left: 0, right: 0 },
-  actions: { paddingHorizontal: screenMargin.form + spacing.md, gap: spacing.md },
+  actions: { paddingHorizontal: screenMargin.form + spacing.md },
 });

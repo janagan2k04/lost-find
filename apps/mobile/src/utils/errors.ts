@@ -17,7 +17,7 @@ export function errorMessage(error: unknown): string {
     case 'NETWORK':
       return "You're offline. Check your connection and try again.";
     case 'RATE_LIMITED':
-      return 'Too many attempts. Please wait a minute and try again.';
+      return 'Too many attempts. Please try again later.';
     case 'SERVER_ERROR':
     case 'NOT_IMPLEMENTED':
       return 'Something went wrong on our side. Please try again.';

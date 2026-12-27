@@ -17,5 +17,6 @@ export const LIMITS = {
   photoLongestSide: 1600, // resized on the phone before upload
   profilePhotoSide: 512, // 9.14
   signInCodeLength: 6, // must match the Email OTP length set in the Asgardeo console
+  revealsPerHour: 20, // contact numbers one user can reveal, not counting their own posts
   pageSize: 10, // items per page in every list
 } as const;

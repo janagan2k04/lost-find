@@ -15,7 +15,7 @@ import { colors, screenMargin, spacing } from '@/theme';
 import { isOffline } from '@/utils/errors';
 
 /**
- * Notifications tab: account approved, role changes and general notices,
+ * Notifications tab: general notices,
  * newest first. Unread ones keep their dot while the tab is open and are marked read when the
  * user leaves it, which also clears the dot on the bell.
  */

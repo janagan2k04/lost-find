@@ -16,7 +16,7 @@ SplashScreen.preventAutoHideAsync();
 const LAUNCH_SCREEN_MS = 1500;
 
 /**
- * Development only: when a mock control changes (role, account state, empty / error / offline,
+ * Development only: when a mock control changes (role, empty / error / offline,
  * signed in), refetch every query so the open screen shows the new state straight away.
  */
 function useMockControlsSync() {
@@ -32,8 +32,8 @@ function useMockControlsSync() {
 /**
  * Route map:
  *   /                      Welcome, and the gate that sends a signed-in user on
- *   /login, /forgot-password, /register, /check-email, /account-status, /about, /terms, /privacy   no approval needed
- *   (app)/...              approved users only: the tabs, posts, profile, settings, admin
+ *   /login, /about, /terms, /privacy   open to everyone
+ *   (app)/...              signed-in users only: the tabs, posts, profile, settings, admin
  *   /dev/gallery           development builds only
  */
 export default function RootLayout() {

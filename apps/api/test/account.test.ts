@@ -20,14 +20,7 @@ async function as(user: { asgardeoUserId: string | null }) {
   };
 }
 
-describe('approved-only routes', () => {
-  it('refuse an account that is still waiting for approval', async () => {
-    const user = await createUser({ status: 'PENDING_APPROVAL' });
-    const res = await (await as(user)).get('/faculties');
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PENDING_APPROVAL');
-  });
-
+describe('signed-in routes', () => {
   it('refuse a request without a token', async () => {
     expect((await request(app).get('/api/v1/faculties')).status).toBe(401);
   });
@@ -57,18 +50,48 @@ describe('PATCH /me', () => {
     });
   });
 
-  it('ignores locked fields such as email, faculty and role', async () => {
+  it('saves the profile details, and clears a text field sent empty', async () => {
+    const client = await as(await createUser());
+    const saved = await client.patch('/me', {
+      faculty: 'Law',
+      degreeProgramme: 'LL.B.',
+      registrationNo: ' 2023/L/0158 ',
+    });
+    expect(saved.body).toMatchObject({
+      faculty: 'Law',
+      degreeProgramme: 'LL.B.',
+      registrationNo: '2023/L/0158',
+    });
+    const cleared = await client.patch('/me', { registrationNo: '', faculty: null });
+    expect(cleared.body).toMatchObject({
+      registrationNo: null,
+      faculty: null,
+      degreeProgramme: 'LL.B.',
+    });
+  });
+
+  it('needs the faculty name when "Other" is picked', async () => {
+    const client = await as(await createUser());
+    const missing = await client.patch('/me', { faculty: 'Other' });
+    expect(missing.status).toBe(400);
+    expect(missing.body.fieldErrors.facultyOther).toBeTruthy();
+
+    const saved = await client.patch('/me', {
+      faculty: 'Other',
+      facultyOther: 'Institute of Indigenous Medicine',
+    });
+    expect(saved.body).toMatchObject({
+      faculty: 'Other',
+      facultyOther: 'Institute of Indigenous Medicine',
+    });
+  });
+
+  it('ignores the email and the role', async () => {
     const user = await createUser();
-    const res = await (
-      await as(user)
-    ).patch('/me', { email: 'x@cmb.ac.lk', role: 'SUPER_ADMIN', registrationNo: 'hacked' });
+    const res = await (await as(user)).patch('/me', { email: 'x@stu.cmb.ac.lk', role: 'ADMIN' });
     expect(res.status).toBe(200);
     const row = await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(row).toMatchObject({
-      email: user.email,
-      role: 'STUDENT',
-      registrationNo: user.registrationNo,
-    });
+    expect(row).toMatchObject({ email: user.email, role: 'STUDENT' });
   });
 
   it('removes the photo with null', async () => {
@@ -82,12 +105,6 @@ describe('PATCH /me', () => {
     const res = await (await as(user)).patch('/me', { photoUrl: 'https://evil.test/me.jpg' });
     expect(res.status).toBe(400);
     expect(res.body.fieldErrors.photoUrl).toBeTruthy();
-  });
-
-  it('is refused before approval', async () => {
-    const user = await createUser({ status: 'PENDING_APPROVAL' });
-    const res = await (await as(user)).patch('/me', { fullName: 'X' });
-    expect(res.status).toBe(403);
   });
 });
 

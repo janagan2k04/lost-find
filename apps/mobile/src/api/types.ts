@@ -1,20 +1,17 @@
 import type {
   AdminUser,
-  ChangePasswordInput,
   CreatePostInput,
   ErrorCode,
   Me,
   Notification,
   Page,
-  PendingRegistrationPage,
   PostDetail,
   PostListQuery,
   PostStatus,
   PostSummary,
-  RegisterInput,
-  RegistrationListQuery,
   RevealContactResponse,
-  SignInInput,
+  SignInCodeInput,
+  StartSignInInput,
   UpdateMeInput,
   UpdatePostInput,
   UserListQuery,
@@ -44,72 +41,33 @@ export class ApiError extends Error {
 }
 
 /**
- * Sign-in goes to Asgardeo from our own Login screen. In mock mode signIn() signs in the
- * fixture user from the dev controls; in http mode it sends the credentials to Asgardeo.
+ * A sign-in waiting for its emailed code. The Login screen keeps it between its two steps and
+ * hands it back unchanged; asking for a new code gives a new one.
  */
-export interface AuthApi {
-  /** Our API creates the account; Asgardeo sends the verification email. */
-  register(input: RegisterInput): Promise<void>;
-  /** Always resolves, so it can't be used to find out which emails are registered. */
-  resendVerification(email: string): Promise<void>;
-  /**
-   * Throws ApiError(0, …) with INVALID_CREDENTIALS, EMAIL_NOT_VERIFIED or ACCOUNT_LOCKED when
-   * Asgardeo refuses the sign-in. The password is sent to Asgardeo only, never to our API.
-   */
-  signIn(input: SignInInput): Promise<void>;
-  signOut(): Promise<void>;
-  /** Used by the http client for the Authorization header; null when signed out. */
-  getAccessToken(): Promise<string | null>;
-  /**
-   * Changes the signed-in user's password at Asgardeo. A wrong current password or a password
-   * the policy refuses comes back as 400 VALIDATION with a field error.
-   */
-  changePassword(input: ChangePasswordInput): Promise<void>;
-  /** Starts Forgot Password; Asgardeo decides the steps (email, emailed code, new password). */
-  startPasswordRecovery(): Promise<RecoveryStep>;
-  /** Sends one step's answers and returns the next step, or the same step with an error. */
-  continuePasswordRecovery(answer: RecoveryAnswer): Promise<RecoveryStep>;
-}
-
-/** One field Asgardeo asks for during password recovery. */
-export type RecoveryField = {
-  /** The key Asgardeo expects the value under. */
-  id: string;
-  label: string;
-  kind: 'email' | 'code' | 'password' | 'text';
-  required: boolean;
+export type SignInChallenge = {
+  /** The address the code was sent to. */
+  email: string;
+  flowId: string;
+  authenticatorId: string;
+  authnUrl: string;
+  codeVerifier: string;
 };
 
 /**
- * A step of Asgardeo's password recovery flow, simplified from its screen description so the
- * app can show it with our own components.
+ * Sign-in with a university email address and an emailed code. The first sign-in creates the
+ * account. In mock mode the fixture user from the dev controls is signed in.
  */
-export type RecoveryStep =
-  | {
-      status: 'step';
-      flowId: string;
-      title: string | null;
-      /** Explanations to show above the fields, in order. */
-      messages: string[];
-      fields: RecoveryField[];
-      /**
-       * Buttons; the first is the main one. Empty on the final "check your email" step.
-       * A resend button sends the step without answers, which asks Asgardeo to email again.
-       */
-      actions: { id: string; label: string; resend: boolean }[];
-      /** Why the last answer was refused, e.g. a wrong code. */
-      error: string | null;
-    }
-  | { status: 'complete' };
-
-export type RecoveryAnswer = {
-  flowId: string;
-  actionId: string;
-  inputs: Record<string, string>;
-};
+export interface AuthApi {
+  /** Emails a code to the address. Call again to send a new one. */
+  startSignIn(input: StartSignInInput): Promise<SignInChallenge>;
+  /** Throws ApiError(0, …) with INVALID_CODE or ACCOUNT_LOCKED when Asgardeo refuses the code. */
+  confirmSignIn(challenge: SignInChallenge, input: SignInCodeInput): Promise<void>;
+  signOut(): Promise<void>;
+  /** Used by the http client for the Authorization header; null when signed out. */
+  getAccessToken(): Promise<string | null>;
+}
 
 export interface MeApi {
-  /** Throws ApiError(403, an ACCOUNT_BLOCK_CODES code) unless the account is APPROVED. */
   get(): Promise<Me>;
   update(input: UpdateMeInput): Promise<Me>;
 }
@@ -141,13 +99,7 @@ export interface NotificationsApi {
 }
 
 export interface AdminApi {
-  /** One page of pending registrations, plus the total that match (for the count pill). */
-  listRegistrations(query: RegistrationListQuery): Promise<PendingRegistrationPage>;
-  approve(id: string): Promise<void>;
-  reject(id: string): Promise<void>;
   listUsers(query: UserListQuery): Promise<Page<AdminUser>>;
-  promote(id: string): Promise<void>;
-  revoke(id: string): Promise<void>;
 }
 
 export interface ApiClient {

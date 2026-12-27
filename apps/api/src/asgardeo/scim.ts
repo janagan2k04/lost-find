@@ -1,32 +1,26 @@
+import { randomBytes } from 'node:crypto';
+
 /**
- * Asgardeo user management over SCIM2, used to create, read and delete Asgardeo users.
- * Routes and the seed depend on the `ScimClient` interface, so tests swap in an
+ * Asgardeo user management over SCIM2, used to create and read Asgardeo users.
+ * Routes depend on the `ScimClient` interface, so tests swap in an
  * in-memory fake and never call the real Asgardeo.
  */
 
 export interface ScimUser {
   /** Asgardeo user id; the `sub` of that user's access tokens. */
   id: string;
+  /** The address the user was created with. Unlike `email`, it can never change. */
+  userName: string;
+  /** Where Asgardeo sends the sign-in codes. */
   email: string;
-  emailVerified: boolean;
-}
-
-export interface CreateScimUserInput {
-  email: string;
-  password: string;
-  fullName: string;
 }
 
 export interface ScimClient {
-  /** Creates the user with email verification on, so Asgardeo sends the verification email. */
-  createUser(input: CreateScimUserInput): Promise<ScimUser>;
+  /** Creates a user who signs in with emailed codes. Asgardeo sends no email for this. */
+  createUser(email: string): Promise<ScimUser>;
   /** Null if no such user. */
   getUser(id: string): Promise<ScimUser | null>;
   findUserByEmail(email: string): Promise<ScimUser | null>;
-  /** Succeeds if the user is already gone. */
-  deleteUser(id: string): Promise<void>;
-  /** Asks Asgardeo to email a fresh verification link to a user who hasn't verified yet. */
-  resendVerification(email: string): Promise<void>;
 }
 
 /** Asgardeo answered with an error. `status` is the HTTP status (409 = user already exists). */
@@ -40,17 +34,13 @@ export class ScimError extends Error {
   }
 }
 
-const WSO2_SCHEMA = 'urn:scim:wso2:schema';
 const USER_SCHEMA = 'urn:ietf:params:scim:schemas:core:2.0:User';
 
-// Only what the API needs: create, read, list (search by email) and delete users, and
-// create a new verification code (resend the verification email).
+// Only what the API needs: create, read and list (search by email) users.
 const SCOPES = [
   'internal_user_mgt_create',
   'internal_user_mgt_view',
   'internal_user_mgt_list',
-  'internal_user_mgt_delete',
-  'internal_user_code_mgt_create',
 ].join(' ');
 
 /** The parts of a SCIM2 user resource we read. */
@@ -58,7 +48,6 @@ interface ScimResource {
   id: string;
   userName?: string;
   emails?: (string | { value: string })[];
-  [WSO2_SCHEMA]?: { emailVerified?: boolean | string };
 }
 
 /** Asgardeo prefixes user names with their user store, e.g. "DEFAULT/2024cs086@...". */
@@ -66,18 +55,17 @@ const stripUserStore = (userName: string) => userName.replace(/^[^/]+\//, '');
 
 function toScimUser(resource: ScimResource): ScimUser {
   const first = resource.emails?.[0];
-  const email =
-    (typeof first === 'string' ? first : first?.value) ?? stripUserStore(resource.userName ?? '');
-  const verified = resource[WSO2_SCHEMA]?.emailVerified;
-  return { id: resource.id, email, emailVerified: verified === true || verified === 'true' };
+  const userName = stripUserStore(resource.userName ?? '');
+  const email = (typeof first === 'string' ? first : first?.value) ?? userName;
+  return { id: resource.id, userName, email };
 }
 
-/** Splits a full name for Asgardeo's given / family name fields (both required there). */
-function splitName(fullName: string): { givenName: string; familyName: string } {
-  const parts = fullName.trim().split(/\s+/);
-  const familyName = parts.length > 1 ? parts.pop()! : parts[0]!;
-  return { givenName: parts.join(' '), familyName };
-}
+/**
+ * Asgardeo requires a password for every user, but ours sign in with emailed codes only. This
+ * one is random and thrown away, so nobody can ever sign in with it. The "Aa1" satisfies the
+ * organisation's password policy whatever the random part is.
+ */
+const unusablePassword = () => `Aa1${randomBytes(18).toString('base64url')}`;
 
 export function asgardeoScimClient(options: {
   baseUrl: string;
@@ -131,17 +119,17 @@ export function asgardeoScimClient(options: {
   }
 
   return {
-    async createUser({ email, password, fullName }) {
+    async createUser(email) {
+      const localPart = email.split('@')[0]!;
       const res = await scim('/Users', {
         method: 'POST',
         body: JSON.stringify({
-          schemas: [USER_SCHEMA, WSO2_SCHEMA],
+          schemas: [USER_SCHEMA],
           userName: `DEFAULT/${email}`,
-          password,
-          name: splitName(fullName),
+          password: unusablePassword(),
+          // Asgardeo requires both names; the real name is kept in our own profile.
+          name: { givenName: localPart, familyName: localPart },
           emails: [{ value: email, primary: true }],
-          // Asgardeo sends the verification link and blocks sign-in until it is clicked.
-          [WSO2_SCHEMA]: { verifyEmail: true },
         }),
       });
       if (!res.ok) throw await failure(res, 'create user');
@@ -162,32 +150,6 @@ export function asgardeoScimClient(options: {
       const body = (await res.json()) as { Resources?: ScimResource[] };
       const match = body.Resources?.[0];
       return match ? toScimUser(match) : null;
-    },
-
-    async deleteUser(id) {
-      const res = await scim(`/Users/${encodeURIComponent(id)}`, { method: 'DELETE' });
-      if (!res.ok && res.status !== 404) throw await failure(res, 'delete user');
-    },
-
-    async resendVerification(email) {
-      // Not SCIM: Asgardeo's code API, which issues a new code and emails the link again.
-      // EMAIL_VERIFICATION is the scenario of users created with verifyEmail on.
-      const res = await doFetch(`${options.baseUrl}/api/identity/user/v1.0/resend-code`, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await accessToken()}`,
-        },
-        body: JSON.stringify({
-          user: { username: email, realm: 'DEFAULT' },
-          properties: [{ key: 'RecoveryScenario', value: 'EMAIL_VERIFICATION' }],
-        }),
-      });
-      if (!res.ok) {
-        const detail = await res.text().catch(() => '');
-        throw new ScimError(res.status, `Asgardeo resend code failed (${res.status}): ${detail}`);
-      }
     },
   };
 }

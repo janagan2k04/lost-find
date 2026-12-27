@@ -6,7 +6,6 @@ import {
   type Category,
   type FacultyOption,
   type Gender,
-  type PendingRegistration,
 } from '@lostfind/shared';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -34,7 +33,6 @@ import {
   OfflineBanner,
   PhotoTile,
   RadioGroup,
-  RegistrationCard,
   RoleBadge,
   SearchInput,
   Select,
@@ -53,18 +51,6 @@ import { Example, GallerySection } from './GallerySection';
 
 const noop = () => {};
 const variants: ButtonVariant[] = ['primary', 'outline', 'danger'];
-const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
-
-const sampleRegistration: PendingRegistration = {
-  id: 'demo-reg',
-  fullName: 'Kavindu Perera',
-  registrationNo: '2024/CS/112',
-  degreeProgramme: 'B.Sc. in Computer Science',
-  email: '2024cs112@stu.ucsc.cmb.ac.lk',
-  faculty: 'UCSC',
-  facultyOther: null,
-  requestedAt: hoursAgo(2),
-};
 
 const sampleUser: AdminUser = {
   id: 'demo-user',
@@ -106,7 +92,7 @@ export function ButtonSection() {
       ))}
       <Example label="large (welcome screen)">
         <Button label="Sign In" size="large" trailingIcon="log-in" onPress={noop} />
-        <Button label="Register" size="large" variant="outline" onPress={noop} />
+        <Button label="Sign In" size="large" variant="outline" onPress={noop} />
       </Example>
       <Example label="small (Promote / Revoke)">
         <View style={styles.row}>
@@ -114,13 +100,13 @@ export function ButtonSection() {
           <Button label="Revoke" size="small" variant="danger" onPress={noop} />
         </View>
       </Example>
-      <Example label="leading icon (Reject / Approve / Reveal Contact)">
+      <Example label="leading icon (Cancel / Save / Reveal Contact)">
         <View style={styles.row}>
           <View style={styles.flex}>
             <Button label="Reject" variant="danger" leadingIcon="x" onPress={noop} />
           </View>
           <View style={styles.flex}>
-            <Button label="Approve" leadingIcon="check" onPress={noop} />
+            <Button label="Save" leadingIcon="check" onPress={noop} />
           </View>
         </View>
         <Button label="Reveal Contact" leadingIcon="phone" onPress={noop} />
@@ -230,7 +216,7 @@ export function FormSection() {
       />
       <DateField label="Date Found" required value={date} onChange={setDate} />
       <Checkbox checked={agreed} onChange={setAgreed}>
-        I am registering as a University of Colombo student and I agree to the{' '}
+        I agree to the{' '}
         <AppText variant="body" color="link">
           Terms and Conditions
         </AppText>
@@ -299,7 +285,7 @@ export function DisplaySection() {
       <Example label="CountPill, RoleBadge, Avatar">
         <View style={styles.rowCenter}>
           <CountPill count={12} />
-          <RoleBadge label="Faculty Admin - UCSC" />
+          <RoleBadge label="Admin" />
           <Avatar fullName="Nimal Fernando" />
           <Avatar fullName="Rajkumar Janagan" size="lg" />
           <Avatar
@@ -390,19 +376,9 @@ export function CardSection() {
           }}
         />
       </Example>
-      <Example label="RegistrationCard (faculty admin, super admin)">
-        <RegistrationCard registration={sampleRegistration} onApprove={noop} onReject={noop} />
-        <RegistrationCard
-          registration={sampleRegistration}
-          showFaculty
-          onApprove={noop}
-          onReject={noop}
-          approving
-        />
-      </Example>
-      <Example label="UserCard (promote, revoke)">
-        <UserCard user={sampleUser} action="promote" onAction={noop} />
-        <UserCard user={{ ...sampleUser, role: 'FACULTY_ADMIN' }} action="revoke" onAction={noop} />
+      <Example label="UserCard (student, admin)">
+        <UserCard user={sampleUser} />
+        <UserCard user={{ ...sampleUser, role: 'ADMIN' }} />
       </Example>
       <Example label="ListRow group (profile, settings)">
         <ListRowDemo />
@@ -416,10 +392,9 @@ function ListRowDemo() {
   return (
     <>
       <Card padding="none">
-        <ListRow icon="user-check" label="Pending Registrations" count={12} onPress={noop} />
+        <ListRow icon="users" label="Users" count={12} onPress={noop} />
       </Card>
       <Card padding="none">
-        <ListRow icon="lock" label="Change Password" onPress={noop} divider />
         <ListRow icon="settings" label="Settings" onPress={noop} divider />
         <ListRow
           icon="bell"
@@ -437,42 +412,42 @@ function ListRowDemo() {
 }
 
 export function DialogAndStateSection() {
-  const [dialog, setDialog] = useState<'promote' | 'reject' | null>(null);
+  const [dialog, setDialog] = useState<'close' | 'delete' | null>(null);
   return (
     <GallerySection title="Dialogs and states">
       <View style={styles.row}>
         <View style={styles.flex}>
-          <Button label="Promote dialog" variant="outline" onPress={() => setDialog('promote')} />
+          <Button label="Close dialog" variant="outline" onPress={() => setDialog('close')} />
         </View>
         <View style={styles.flex}>
-          <Button label="Reject dialog" variant="danger" onPress={() => setDialog('reject')} />
+          <Button label="Delete dialog" variant="danger" onPress={() => setDialog('delete')} />
         </View>
       </View>
       <ConfirmDialog
-        visible={dialog === 'promote'}
-        icon="shield-check"
-        title="Promote to Faculty Admin?"
-        message="Nimal Fernando will be able to approve registrations and remove posts in UCSC."
-        confirmLabel="Promote"
+        visible={dialog === 'close'}
+        icon="circle-check"
+        title="Mark as Returned?"
+        message="The post will be closed and can't be made active again."
+        confirmLabel="Mark as Returned"
         onConfirm={() => setDialog(null)}
         onCancel={() => setDialog(null)}
       />
       <ConfirmDialog
-        visible={dialog === 'reject'}
-        icon="user-x"
+        visible={dialog === 'delete'}
+        icon="trash-2"
         tone="danger"
-        title="Reject this registration?"
-        message="Kavindu Perera will be told by email that the request was rejected. They can register again."
-        confirmLabel="Reject"
+        title="Delete this post?"
+        message="The post and its photos will be removed for everyone."
+        confirmLabel="Delete"
         onConfirm={() => setDialog(null)}
         onCancel={() => setDialog(null)}
       />
       <Example label="EmptyState">
         <View style={styles.stateBox}>
           <EmptyState
-            icon="user-check"
-            title="No pending registrations"
-            message="New student requests from your faculty will appear here."
+            icon="users"
+            title="No users yet"
+            message="People appear here after their first sign-in."
           />
         </View>
       </Example>

@@ -3,7 +3,7 @@ import { ApiError } from '../types';
 import { mockControls } from './controls';
 import { resetDb } from './db';
 
-/** Fresh data, no latency, signed in as the given role and approved. Call in beforeEach. */
+/** Fresh data, no latency, signed in as the given role. Call in beforeEach. */
 export function resetMock(role: Role = 'STUDENT'): void {
   resetDb();
   mockControls.reset();

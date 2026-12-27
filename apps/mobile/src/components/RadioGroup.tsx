@@ -12,7 +12,7 @@ type RadioGroupProps<T extends string> = {
   error?: string;
 };
 
-/** Horizontal radio buttons, e.g. Gender: Male / Female / Other on the register form. */
+/** Horizontal radio buttons, e.g. Gender: Male / Female / Other on Edit Profile. */
 export function RadioGroup<T extends string>({
   label,
   required,

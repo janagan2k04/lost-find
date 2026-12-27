@@ -4,7 +4,7 @@ import { documentsUpdated, privacySections } from '@/content/documents';
 
 /**
  * `/privacy` — Privacy Policy — what Lost Find stores and who can see it.
- * Reachable before sign-in, from Register, as well as from Settings / Profile.
+ * Reachable before sign-in, from Sign In, as well as from Settings / Profile.
  */
 export default function PrivacyScreen() {
   return (

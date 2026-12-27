@@ -2,28 +2,19 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { AppText, Avatar, Card, ListRow, LogoHeader, RoleBadge } from '@/components';
-import { useCurrentUser, usePendingCount, useSignOut } from '@/queries';
+import { useCurrentUser, useSignOut } from '@/queries';
 import { colors, screenMargin, spacing } from '@/theme';
 
 /**
- * Profile tab, in three variants chosen by the role on GET /me:
- *   student        Change Password, Settings, About, Log Out
- *   faculty admin  role badge, Administration: Pending Registrations
- *   super admin    as above, plus Manage Users
- *
- * The Administration card is only navigation; the API checks the role on every admin call.
+ * Profile tab: Settings, About and Log Out. The admin also gets a role badge and the
+ * Administration card, which is only navigation; the API checks the role on every admin call.
  */
 export default function ProfileTab() {
   const me = useCurrentUser();
   const signOut = useSignOut();
   const [signingOut, setSigningOut] = useState(false);
 
-  const isAdmin = me.role !== 'STUDENT';
-  const isSuperAdmin = me.role === 'SUPER_ADMIN';
-  const pending = usePendingCount(isAdmin);
-
-  // The super admin is also the faculty admin of their own faculty, so they get both badges.
-  const facultyAdminLabel = `Faculty Admin - ${me.faculty}`;
+  const isAdmin = me.role === 'ADMIN';
 
   const onLogOut = async () => {
     setSigningOut(true);
@@ -55,33 +46,14 @@ export default function ProfileTab() {
           <AppText variant="body" color="secondary" align="center">
             {me.email}
           </AppText>
-          {isAdmin && (
-            <View style={styles.badges}>
-              {isSuperAdmin && <RoleBadge label="Super Admin" />}
-              <RoleBadge label={facultyAdminLabel} />
-            </View>
-          )}
+          {isAdmin && <RoleBadge label="Admin" />}
         </View>
 
         {isAdmin && (
           <View style={styles.section}>
             <AppText variant="field">Administration</AppText>
             <Card padding="none">
-              <ListRow
-                icon="user-check"
-                label="Pending Registrations"
-                // Hidden while loading or when nothing is waiting.
-                count={pending.data ? pending.data : undefined}
-                onPress={() => router.push('/admin/registrations')}
-                divider={isSuperAdmin}
-              />
-              {isSuperAdmin && (
-                <ListRow
-                  icon="users"
-                  label="Manage Users"
-                  onPress={() => router.push('/admin/users')}
-                />
-              )}
+              <ListRow icon="users" label="Users" onPress={() => router.push('/admin/users')} />
             </Card>
           </View>
         )}
@@ -90,12 +62,6 @@ export default function ProfileTab() {
           {/* The student profile has no section titles; the admin ones label this "Account". */}
           {isAdmin && <AppText variant="field">Account</AppText>}
           <Card padding="none">
-            <ListRow
-              icon="lock"
-              label="Change Password"
-              onPress={() => router.push('/profile/change-password')}
-              divider
-            />
             <ListRow
               icon="settings"
               label="Settings"
@@ -123,11 +89,5 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bg.page },
   content: { padding: screenMargin.list, paddingTop: spacing.xl, gap: spacing.md },
   identity: { alignItems: 'center', gap: spacing.xxs, marginBottom: spacing.xs },
-  badges: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-    gap: spacing.xs,
-  },
   section: { gap: spacing.xs },
 });

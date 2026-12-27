@@ -5,7 +5,7 @@
 # dependencies
 node_modules/
 
-# Environment files: Neon URLs, the Asgardeo M2M secret and the Super Admin password
+# Environment files: Neon URLs and the Asgardeo M2M secret
 # live here. Commit only .env.example; on Vercel the values are set in the dashboard.
 .env
 .env.*

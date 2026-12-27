@@ -34,7 +34,7 @@ export const notFound = (what = 'Item') => new HttpError(404, 'NOT_FOUND', `${wh
 
 /**
  * Turns a zod failure into 400 VALIDATION with one message per field path
- * ("photoUrls.0", "confirmPassword"), so the app can show each under its field.
+ * ("photoUrls.0", "facultyOther"), so the app can show each under its field.
  */
 export function validationError(error: z.ZodError): HttpError {
   const fieldErrors: Record<string, string> = {};

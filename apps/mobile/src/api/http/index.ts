@@ -4,8 +4,6 @@ import {
   meSchema,
   notificationSchema,
   page,
-  pendingRegistrationPageSchema,
-  registrationListQuerySchema,
   updateMeSchema,
   userListQuerySchema,
 } from '@lostfind/shared';
@@ -51,19 +49,10 @@ export const httpClient: ApiClient = {
       request('POST', '/notifications/read', { body: markNotificationsReadSchema.parse({ ids }) }),
   },
   admin: {
-    listRegistrations: (query) =>
-      request('GET', '/admin/registrations', {
-        query: registrationListQuerySchema.parse(query),
-        schema: pendingRegistrationPageSchema,
-      }),
-    approve: (id) => request('POST', `/admin/registrations/${encodeURIComponent(id)}/approve`),
-    reject: (id) => request('POST', `/admin/registrations/${encodeURIComponent(id)}/reject`),
     listUsers: (query) =>
       request('GET', '/admin/users', {
         query: userListQuerySchema.parse(query),
         schema: page(adminUserSchema),
       }),
-    promote: (id) => request('POST', `/admin/users/${encodeURIComponent(id)}/promote`),
-    revoke: (id) => request('POST', `/admin/users/${encodeURIComponent(id)}/revoke`),
   },
 };

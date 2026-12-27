@@ -1,23 +1,19 @@
 import type { Role } from '@lostfind/shared';
 import { useSyncExternalStore } from 'react';
 
+/** Why Asgardeo refuses the next code, or null to let it through. */
+export type MockSignInRefusal = 'INVALID_CODE' | 'ACCOUNT_LOCKED';
+
 /**
  * Dev switcher for the mock API (shown at the bottom of the gallery).
  * Lets every state of every screen be reached without a backend.
  */
-export type MockAccountState = 'APPROVED' | 'PENDING_APPROVAL' | 'REJECTED' | 'NOT_REGISTERED';
-
-/** Why Asgardeo refuses the next sign-in, or null to let it through. */
-export type MockSignInRefusal = 'INVALID_CREDENTIALS' | 'EMAIL_NOT_VERIFIED' | 'ACCOUNT_LOCKED';
-
 export type MockControls = {
-  /** Which fixture user is signed in: a student, the UCSC faculty admin, or the super admin. */
+  /** Which fixture user is signed in: a student or the admin. */
   role: Role;
-  /** What GET /me reports after sign-in. Anything but APPROVED blocks the other calls. */
-  accountState: MockAccountState;
-  /** Whether a mock session exists (auth.signIn / auth.signOut change it). */
+  /** Whether a mock session exists (signing in and out changes it). */
   signedIn: boolean;
-  /** Makes auth.signIn fail the way Asgardeo would. */
+  /** Makes auth.confirmSignIn fail the way Asgardeo would. */
   signInRefusal: MockSignInRefusal | null;
   /** Every list returns no items. */
   forceEmpty: boolean;
@@ -30,11 +26,9 @@ export type MockControls = {
 };
 
 export const defaultControls: MockControls = {
-  // Start as Rajkumar Janagan, the super admin (also the UCSC faculty admin). Release APKs
-  // have no gallery to switch roles, and this role reaches student, faculty admin and
-  // super admin features. Tests pick their role through resetMock().
-  role: 'SUPER_ADMIN',
-  accountState: 'APPROVED',
+  // Start as Rajkumar Janagan, the admin, who reaches every feature. Release APKs have no
+  // gallery to switch roles. Tests pick their role through resetMock().
+  role: 'ADMIN',
   signedIn: true, // start signed in so the gallery smoke test works straight away
   signInRefusal: null,
   forceEmpty: false,

@@ -96,7 +96,8 @@ export const postSummarySchema = z.object({
 /** Response of `GET /posts/:id`. Still no contactNumber. */
 export const postDetailSchema = postSummarySchema.extend({
   photoUrls: z.array(z.string()),
-  postedBy: z.object({ fullName: z.string(), faculty: z.string() }),
+  // The poster's faculty is null until they add it to their profile.
+  postedBy: z.object({ fullName: z.string(), faculty: z.string().nullable() }),
 });
 
 /** Response of `POST /posts/:id/reveal-contact`. */

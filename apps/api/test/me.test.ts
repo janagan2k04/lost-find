@@ -51,25 +51,85 @@ describe('GET /me — tokens', () => {
     const token = await signToken(user.asgardeoUserId!, { key: privateKey });
     expect((await getMe(app, token)).status).toBe(401);
   });
+});
 
-  it('403 NOT_REGISTERED for a valid Asgardeo user with no Lost Find account', async () => {
-    const res = await getMe(app, await signToken('someone-else'));
+describe('GET /me — first sign-in', () => {
+  const EMAIL = '2024cs112@stu.ucsc.cmb.ac.lk';
+
+  it('creates a student account from the email address alone', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add(EMAIL);
+    const res = await getMe(app, await signToken(remote.id));
+    expect(res.status).toBe(200);
+    expect(meSchema.parse(res.body)).toMatchObject({
+      email: EMAIL,
+      fullName: '2024cs112',
+      role: 'STUDENT',
+      faculty: 'UCSC', // known from the address domain
+      gender: null,
+      degreeProgramme: null,
+      registrationNo: null,
+    });
+  });
+
+  it('leaves the faculty empty when the address does not tell', async () => {
+    const { app, scim } = makeApp();
+    const remote = scim.add('2022a0311@stu.cmb.ac.lk');
+    expect((await getMe(app, await signToken(remote.id))).body.faculty).toBeNull();
+  });
+
+  it('creates one account when several first requests arrive together', async () => {
+    const { app, scim } = makeApp();
+    const token = await signToken(scim.add(EMAIL).id);
+    const responses = await Promise.all([1, 2, 3, 4].map(() => getMe(app, token)));
+    expect(responses.map((r) => r.status)).toEqual([200, 200, 200, 200]);
+    expect(await testPrisma.user.count()).toBe(1);
+  });
+
+  it('links the seeded admin row, keeping its role', async () => {
+    const { app, scim } = makeApp();
+    const admin = await createUser({ role: 'ADMIN', asgardeoUserId: null });
+    const remote = scim.add(admin.email);
+    const res = await getMe(app, await signToken(remote.id));
+    expect(res.body).toMatchObject({ id: admin.id, role: 'ADMIN' });
+  });
+
+  it.each([
+    ['an address outside the university', 'someone@gmail.com'],
+    ['a lookalike domain', 'someone@evilcmb.ac.lk'],
+  ])('refuses %s', async (_name, email) => {
+    const { app, scim } = makeApp();
+    const res = await getMe(app, await signToken(scim.add(email).id));
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe('NOT_REGISTERED');
+    expect(res.body.code).toBe('FORBIDDEN');
+    expect(await testPrisma.user.count()).toBe(0);
+  });
+
+  it("never links someone who changed their Asgardeo email to the admin's", async () => {
+    const { app, scim } = makeApp();
+    const admin = await createUser({ role: 'ADMIN', asgardeoUserId: null });
+    const attacker = scim.add(EMAIL);
+    attacker.email = admin.email;
+    expect((await getMe(app, await signToken(attacker.id))).status).toBe(403);
+    const row = await testPrisma.user.findUniqueOrThrow({ where: { id: admin.id } });
+    expect(row.asgardeoUserId).toBeNull();
+  });
+
+  it('refuses a token whose Asgardeo user no longer exists', async () => {
+    const { app } = makeApp();
+    expect((await getMe(app, await signToken('deleted-user'))).status).toBe(403);
   });
 });
 
-describe('GET /me — account states', () => {
-  it('returns the profile of an approved user, matching the shared schema', async () => {
+describe('GET /me — profile', () => {
+  it('returns the saved profile, matching the shared schema', async () => {
     const { app } = makeApp();
-    const user = await createUser({ role: 'SUPER_ADMIN', facultyName: 'UCSC' });
+    const user = await createUser({ role: 'ADMIN' });
     const res = await getMe(app, await signToken(user.asgardeoUserId!));
     expect(res.status).toBe(200);
-    const me = meSchema.parse(res.body);
-    expect(me).toMatchObject({
+    expect(meSchema.parse(res.body)).toMatchObject({
       id: user.id,
-      role: 'SUPER_ADMIN',
-      status: 'APPROVED',
+      role: 'ADMIN',
       faculty: 'UCSC',
     });
   });
@@ -85,41 +145,5 @@ describe('GET /me — account states', () => {
       faculty: 'Other',
       facultyOther: 'Institute of Indigenous Medicine',
     });
-  });
-
-  it('403 PENDING_APPROVAL while waiting for an admin', async () => {
-    const { app } = makeApp();
-    const user = await createUser({ status: 'PENDING_APPROVAL' });
-    const res = await getMe(app, await signToken(user.asgardeoUserId!));
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('PENDING_APPROVAL');
-  });
-
-  it('403 REJECTED after a rejection', async () => {
-    const { app } = makeApp();
-    const user = await createUser({ status: 'REJECTED' });
-    const res = await getMe(app, await signToken(user.asgardeoUserId!));
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe('REJECTED');
-  });
-
-  it('moves a PENDING_EMAIL user to PENDING_APPROVAL once Asgardeo says the email is verified', async () => {
-    const { app, scim } = makeApp();
-    const remote = scim.add('2024cs099@stu.ucsc.cmb.ac.lk', false);
-    const user = await createUser({ status: 'PENDING_EMAIL', asgardeoUserId: remote.id });
-    const token = await signToken(remote.id);
-
-    // Not verified yet: nothing changes.
-    expect((await getMe(app, token)).body.code).toBe('PENDING_APPROVAL');
-    expect((await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } })).status).toBe(
-      'PENDING_EMAIL',
-    );
-
-    scim.verify(remote.id);
-    const res = await getMe(app, token);
-    expect(res.body.code).toBe('PENDING_APPROVAL');
-    const row = await testPrisma.user.findUniqueOrThrow({ where: { id: user.id } });
-    expect(row.status).toBe('PENDING_APPROVAL');
-    expect(row.emailVerifiedAt).toBeInstanceOf(Date);
   });
 });

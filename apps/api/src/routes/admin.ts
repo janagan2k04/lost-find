@@ -1,20 +1,12 @@
-import { userListQuerySchema, type FacultyOption, type UserListQuery } from '@lostfind/shared';
+import { userListQuerySchema, type UserListQuery } from '@lostfind/shared';
 import { Router } from 'express';
 import type { PrismaClient } from '../db';
+import { facultyWhere } from '../faculties';
 import type { Prisma } from '../generated/prisma/client';
 import { requireAdmin } from '../middleware/auth';
 import { validate } from '../middleware/validate';
 import { pageArgs, toPage } from '../pagination';
 import { toAdminUser } from '../users';
-
-/** Faculty names from a filter → a `where` on the user's faculty ("Other" = a typed name). */
-function facultyWhere(names: FacultyOption[] | undefined): Prisma.UserWhereInput {
-  if (!names?.length) return {};
-  const named = names.filter((n) => n !== 'Other');
-  const or: Prisma.UserWhereInput[] = [{ faculty: { name: { in: named } } }];
-  if (named.length < names.length) or.push({ facultyId: null, facultyOther: { not: null } });
-  return { OR: or };
-}
 
 /** Admin screens. Every route checks the caller's role here on the server. */
 export function adminRouter(prisma: PrismaClient): Router {

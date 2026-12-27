@@ -1,6 +1,7 @@
 import {
   CLOSED_STATUS,
   FACULTIES,
+  LIMITS,
   STATUSES_BY_TYPE,
   createPostSchema,
   postListQuerySchema,
@@ -250,7 +251,19 @@ export const mockClient: ApiClient = {
       await start();
       const user = sessionUser();
       const post = findPost(id);
-      db.reveals.push({ postId: post.id, viewerId: user.id, createdAt: nowIso() });
+      // Owners reading their own number (the edit form does) are not logged or limited.
+      if (post.ownerId !== user.id) {
+        const hourAgo = new Date(Date.now() - 60 * 60_000).toISOString();
+        const recent = db.reveals.filter((r) => r.viewerId === user.id && r.createdAt > hourAgo);
+        if (recent.length >= LIMITS.revealsPerHour) {
+          throw new ApiError(
+            429,
+            'RATE_LIMITED',
+            'You have revealed too many contact numbers. Please try again later.',
+          );
+        }
+        db.reveals.push({ postId: post.id, viewerId: user.id, createdAt: nowIso() });
+      }
       return { contactNumber: post.contactNumber };
     },
 

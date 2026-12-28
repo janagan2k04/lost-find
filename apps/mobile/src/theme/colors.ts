@@ -1,9 +1,5 @@
-/**
- * Colour tokens.
- *
- * `palette` holds the primitives. Screens and components must use the semantic `colors`
- * tokens, never the primitives or raw hex values, so the palette can change in one place.
- */
+import { dark } from './mode';
+
 export const palette = {
   navy900: '#0A1A4F',
   ink900: '#0B0F1A',
@@ -28,38 +24,44 @@ export const palette = {
   white: '#FFFFFF',
 } as const;
 
-export const colors = {
+// LIGHT MODE
+
+const lightColors = {
   brand: {
     primary: palette.navy900,
     accent: palette.amber500,
     accentSoft: palette.amber200,
   },
+
   bg: {
     page: palette.gray50,
     surface: palette.white,
     muted: palette.gray100,
     info: palette.blue50,
-    launch: palette.blue100, // top of the launch screen gradient (also the native splash colour)
+    launch: palette.blue100,
     success: palette.green100,
     danger: palette.red100,
   },
+
   text: {
     primary: palette.navy900,
     onAccent: palette.ink900,
-    onPrimary: palette.white, // initials on the navy avatar
+    onPrimary: palette.white,
     secondary: palette.gray600,
     placeholder: palette.gray500,
     link: palette.blue500,
-    accent: palette.amber500, // "Find" in the logo
+    accent: palette.amber500,
     required: palette.red500,
     success: palette.green700,
     danger: palette.red600,
   },
+
   border: {
     default: palette.gray300,
     divider: palette.gray200,
     dashed: palette.blue300,
   },
+
   icon: {
     default: palette.gray700,
     muted: palette.gray500,
@@ -70,14 +72,70 @@ export const colors = {
     onAccent: palette.ink900,
     onPrimary: palette.white,
   },
-  /** ConfirmDialog backdrop: ink900 at 50%. */
+
   scrim: 'rgba(11, 15, 26, 0.5)',
 } as const;
 
-/**
- * Colours used only inside the ItemThumbnail illustrations.
- * They are artwork, not UI colours, so they live apart from the semantic tokens.
- */
+// DARK MODE
+
+const darkColors = {
+  brand: {
+    primary: '#D4E4FF',
+    accent: palette.amber500,
+    accentSoft: palette.amber200,
+  },
+
+  bg: {
+    page: '#0D1422',
+    surface: '#182338',
+    muted: '#24334B',
+    info: '#172F50',
+    launch: '#213858',
+    success: '#0D392C',
+    danger: '#4C202F',
+  },
+
+  text: {
+    primary: '#EFF4FF',
+    onAccent: palette.ink900,
+    onPrimary: '#101827',
+    secondary: '#C3CEE2',
+    placeholder: '#9DADC7',
+    link: '#85BCFF',
+    accent: palette.amber500,
+    required: '#FF97A6',
+    success: '#77E6AE',
+    danger: '#FF97A6',
+  },
+
+  border: {
+    default: '#506482',
+    divider: '#34435C',
+    dashed: '#739ACE',
+  },
+
+  icon: {
+    default: '#E0E9FF',
+    muted: '#ACBCD6',
+    accent: '#85BCFF',
+    danger: '#FF97A6',
+    success: '#77E6AE',
+    primary: '#E0E9FF',
+    onAccent: palette.ink900,
+    onPrimary: '#101827',
+  },
+
+  scrim: 'rgba(0, 0, 0, 0.7)',
+} as const;
+
+// SELECT CURRENT THEME
+
+export const colors = dark
+  ? darkColors
+  : lightColors;
+
+// ITEM ILLUSTRATION COLOURS
+
 export const illustration = {
   bg: {
     wallet: '#EADFD3',
@@ -90,7 +148,8 @@ export const illustration = {
     glasses: '#ECFDF5',
     neutral: palette.gray100,
   },
-  ink: '#1F2937', // dark item body
+
+  ink: '#1F2937',
   inkDeep: '#111827',
   inkSoft: '#374151',
   metal: '#9CA3AF',

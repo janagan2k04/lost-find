@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 import { LaunchScreen } from '@/components';
 import { queryClient } from '@/lib/queryClient';
 import { colors } from '@/theme';
+import { dark } from '@/theme/mode';
 
 // Keep the splash screen up until Inter has loaded, so no screen renders in the fallback font.
 SplashScreen.preventAutoHideAsync();
@@ -55,7 +56,7 @@ export default function RootLayout() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="dark" />
+    <StatusBar style={dark ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,

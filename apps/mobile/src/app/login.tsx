@@ -238,6 +238,7 @@ function CodeStep({ challenge, onNewCode, onChangeEmail }: CodeStepProps) {
         render={({ field }) => (
           <Input
             label="Code"
+            secure
             icon="lock"
             placeholder={'0'.repeat(LIMITS.signInCodeLength)}
             keyboardType="number-pad"
